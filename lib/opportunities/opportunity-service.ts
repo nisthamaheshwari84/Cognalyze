@@ -36,10 +36,14 @@ import { OpportunitySyncLeaseManager } from "./concurrency/sync-lease";
 import { supabaseAdmin, isSupabaseAvailable } from "@/lib/supabase";
 import {
   getStudentIntelligenceProfile,
+  getStudentEvidence,
+  getCareerMemory,
   recordCareerMemoryItem,
   logDNAChange,
   StudentDNAProfile,
 } from "@/lib/intelligence/student-intelligence";
+import { getStudentProfileByUserId } from "@/lib/auth/store";
+import { getUnifiedStudentOpportunityContext } from "./student-dna-bridge";
 import { isTestRuntime } from "@/lib/env";
 import { generateSecureId } from "@/lib/crypto-utils";
 
@@ -62,8 +66,16 @@ export class OpportunityService {
   private canonicalOpportunities: CanonicalOpportunity[] = [];
   private lastIngestedAt: number = 0;
   private isSyncing: boolean = false;
-  private readonly CACHE_TTL_MS = 15 * 60 * 1000; // 15 mins cache TTL
-  private readonly STORE_PATH = path.join(process.cwd(), "data", "opportunities-store.json");
+  private readonly CACHE_TTL_MS = 10 * 60 * 1000; // 10 mins auto background refresh TTL
+  private getStorePath(): string {
+    if (isTestRuntime()) {
+      return path.join("/tmp", "cognalyze-test-opportunities-store.json");
+    }
+    if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+      return path.join("/tmp", "cognalyze-opportunities-store.json");
+    }
+    return path.join(process.cwd(), "data", "opportunities-store.json");
+  }
 
   // Application Tracking & Saved Opportunities Store
   private applicationStore: Map<string, ApplicationTrackerRecord[]> = new Map();
@@ -81,8 +93,11 @@ export class OpportunityService {
 
   private loadFromDiskSync(): void {
     try {
-      if (fs.existsSync(this.STORE_PATH)) {
-        const raw = fs.readFileSync(this.STORE_PATH, "utf-8");
+      const storePath = this.getStorePath();
+      const fallbackBundled = path.join(process.cwd(), "data", "opportunities-store.json");
+      const target = fs.existsSync(storePath) ? storePath : fs.existsSync(fallbackBundled) ? fallbackBundled : null;
+      if (target) {
+        const raw = fs.readFileSync(target, "utf-8");
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
           this.canonicalOpportunities = parsed;
@@ -172,8 +187,9 @@ export class OpportunityService {
     }
 
     try {
-      if (fs.existsSync(this.STORE_PATH)) {
-        const raw = fs.readFileSync(this.STORE_PATH, "utf-8");
+      const storePath = this.getStorePath();
+      if (fs.existsSync(storePath)) {
+        const raw = fs.readFileSync(storePath, "utf-8");
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
           this.canonicalOpportunities = parsed;
@@ -190,19 +206,26 @@ export class OpportunityService {
    */
   private async saveToStore(): Promise<void> {
     try {
-      const dataDir = path.dirname(this.STORE_PATH);
+      const storePath = this.getStorePath();
+      const dataDir = path.dirname(storePath);
       if (!fs.existsSync(dataDir)) {
         fs.mkdirSync(dataDir, { recursive: true });
       }
-      fs.writeFileSync(this.STORE_PATH, JSON.stringify(this.canonicalOpportunities, null, 2), "utf-8");
+      const tmpPath = `${storePath}.${Date.now()}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(this.canonicalOpportunities), "utf-8");
+      fs.renameSync(tmpPath, storePath);
     } catch (err) {
       console.error("[OpportunityService] Failed to save to persistent store:", err);
     }
+    if (isTestRuntime()) return;
 
     try {
-      const isAvailable = await isSupabaseAvailable();
+      const isAvailable = await Promise.race([
+        isSupabaseAvailable(),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1500)),
+      ]);
       if (isAvailable && supabaseAdmin && this.canonicalOpportunities.length > 0) {
-        const rows = this.canonicalOpportunities.map((opp) => ({
+        const rows = this.canonicalOpportunities.slice(0, 250).map((opp) => ({
           id: opp.id,
           title: opp.title,
           organization_name: opp.companyName || opp.organizer || "Unknown Organization",
@@ -226,7 +249,10 @@ export class OpportunityService {
           updated_at: opp.updatedAt || new Date().toISOString(),
         }));
 
-        await supabaseAdmin.from("opportunities").upsert(rows, { onConflict: "id" });
+        await Promise.race([
+          supabaseAdmin.from("opportunities").upsert(rows, { onConflict: "id" }),
+          new Promise((resolve) => setTimeout(resolve, 3000)),
+        ]);
       }
     } catch (dbErr) {
       console.warn("[OpportunityService] Async Supabase persist skipped:", dbErr);
@@ -273,9 +299,27 @@ export class OpportunityService {
       const registry = OpportunitySourceRegistry.getInstance();
       const { canonicalOpportunities: newlyDiscovered, rawOpportunities: rawDiscovered } = await registry.researchAllSources();
 
-      // Incremental upsert into existing canonical opportunities
+      const healthySourceNames = new Set<string>();
+      const freshExternalIds = new Set<string>();
+      for (const incoming of newlyDiscovered) {
+        if (incoming.source) healthySourceNames.add(incoming.source);
+        freshExternalIds.add(incoming.id);
+      }
+
+      // Incremental upsert into existing canonical opportunities + auto-remove delisted items from healthy live feeds
       const existingMap = new Map<string, CanonicalOpportunity>();
       for (const opp of this.canonicalOpportunities) {
+        if (
+          opp.source !== "MANUAL_IMPORT" &&
+          opp.sourceType !== "ADMIN_IMPORT" &&
+          opp.source &&
+          healthySourceNames.has(opp.source) &&
+          !freshExternalIds.has(opp.id)
+        ) {
+          // Source returned a clean live feed in this cycle and this listing is no longer present -> closed/finished
+          opp.status = "REMOVED";
+          opp.updatedAt = new Date().toISOString();
+        }
         existingMap.set(opp.id, opp);
       }
 
@@ -301,51 +345,87 @@ export class OpportunityService {
       // 1. Cross-source Deduplication: 6-stage engine
       const { uniqueOpportunities, duplicatesMergedCount } = OpportunityDeduplicator.deduplicate(allCombined);
 
-      // 2. Freshness Engine: Evaluate expiry, lifecycle, and verification tags
+      // 2. Freshness Engine & Fast API-Source Verification + Auto-prune finished items
       const evaluatedList: CanonicalOpportunity[] = [];
       const verifier = LinkVerificationEngine.getInstance();
-      let verifiedBudget = 10;
+      const verifyQueue: CanonicalOpportunity[] = [];
+      const nowMs = Date.now();
+      const PRUNE_FINISHED_AFTER_MS = 24 * 3600 * 1000;
 
       for (const opp of uniqueOpportunities) {
-        const freshnessResult = OpportunityFreshnessEngine.evaluateFreshness(opp);
-        opp.status = freshnessResult.status;
-        opp.freshness = freshnessResult.freshness;
+        if (opp.status !== "REMOVED") {
+          const freshnessResult = OpportunityFreshnessEngine.evaluateFreshness(opp);
+          opp.status = freshnessResult.status;
+          opp.freshness = freshnessResult.freshness;
+        }
 
-        // 3. Link Verification Engine: Deterministically verify application & registration links
-        const needsVerification = !opp.lastVerifiedAt || (Date.now() - new Date(opp.lastVerifiedAt).getTime() > 24 * 3600 * 1000);
-        if (opp.status !== "EXPIRED" && opp.status !== "REMOVED" && needsVerification && verifiedBudget > 0) {
-          verifiedBudget--;
-          try {
-            const vResult = await verifier.verifyUrl(opp.applicationUrl, {
-              title: opp.title,
-              organizer: opp.organizer || opp.companyName,
-              opportunityId: opp.id
-            });
-            opp.verificationResult = vResult;
-            opp.linkStatus = vResult.status;
-            opp.lastVerifiedAt = vResult.checkedAt;
+        // Prune finished / removed / expired items after 24h (keeps recent cycle telemetry while auto-removing finished listings)
+        const isFinished =
+          opp.status === "EXPIRED" ||
+          opp.status === "REMOVED" ||
+          opp.status === "REGISTRATION_CLOSED" ||
+          opp.status === "SUBMISSION_CLOSED";
+        if (isFinished) {
+          const deadRefMs = opp.deadline ? Date.parse(opp.deadline) : Date.parse(opp.updatedAt || "");
+          if (!Number.isNaN(deadRefMs) && nowMs - deadRefMs > PRUNE_FINISHED_AFTER_MS) {
+            continue;
+          }
+          // Immediate prune if delisted from healthy feed and has no explicit future deadline
+          if (opp.status === "REMOVED" && !opp.deadline) {
+            continue;
+          }
+        }
 
-            if (vResult.status === "REMOVED" || vResult.status === "NOT_FOUND" || vResult.status === "UNAVAILABLE") {
-              opp.status = "REMOVED";
-              opp.verificationStatus = "FAILED";
-            } else if (vResult.status === "REGISTRATION_CLOSED" || vResult.status === "SUBMISSION_CLOSED") {
-              opp.status = "REGISTRATION_CLOSED";
-              opp.verificationStatus = "VERIFIED";
-            } else if (vResult.status === "LOGIN_REQUIRED") {
-              opp.status = "ACTIVE";
-              opp.verificationStatus = "VERIFIED";
-            } else if (vResult.status === "VERIFIED_ACTIVE" || vResult.status === "REDIRECTED_VERIFIED") {
-              opp.status = "ACTIVE";
-              opp.verificationStatus = "VERIFIED";
-            } else {
-              opp.verificationStatus = "UNVERIFIED";
-            }
-          } catch (vErr) {
-            console.warn(`[OpportunityService] Link verification failed for ${opp.id}:`, vErr);
+        // Structured official APIs (ATS / Unstop / Devpost / Codeforces / CodeChef / GitHub / Remotive / Arbeitnow / Himalayas)
+        const isStructuredOfficialApi =
+          opp.sourceType === "ATS" ||
+          opp.sourceType === "JOB_API" ||
+          opp.sourceType === "UNSTOP" ||
+          opp.sourceType === "DEVPOST" ||
+          opp.sourceType === "CODECHEF" ||
+          opp.sourceType === "OPEN_SOURCE";
+
+        if (isStructuredOfficialApi && opp.applicationUrl && opp.status !== "EXPIRED" && opp.status !== "REMOVED") {
+          opp.verificationStatus = "VERIFIED";
+          opp.linkStatus = "VERIFIED_ACTIVE";
+          if (!opp.lastVerifiedAt) opp.lastVerifiedAt = new Date().toISOString();
+        } else {
+          const needsVerification =
+            !opp.lastVerifiedAt || nowMs - new Date(opp.lastVerifiedAt).getTime() > 24 * 3600 * 1000;
+          if (opp.status !== "EXPIRED" && opp.status !== "REMOVED" && needsVerification && verifyQueue.length < 4) {
+            verifyQueue.push(opp);
           }
         }
 
         evaluatedList.push(opp);
+      }
+
+      if (verifyQueue.length > 0 && !isTestRuntime()) {
+        await Promise.race([
+          Promise.allSettled(
+            verifyQueue.map(async (opp) => {
+              const vResult = await verifier.verifyUrl(opp.applicationUrl, {
+                title: opp.title,
+                organizer: opp.organizer || opp.companyName,
+                opportunityId: opp.id,
+              });
+              opp.verificationResult = vResult;
+              opp.linkStatus = vResult.status;
+              opp.lastVerifiedAt = vResult.checkedAt;
+              if (vResult.status === "REMOVED" || vResult.status === "NOT_FOUND" || vResult.status === "UNAVAILABLE") {
+                opp.status = "REMOVED";
+                opp.verificationStatus = "FAILED";
+              } else if (vResult.status === "REGISTRATION_CLOSED" || vResult.status === "SUBMISSION_CLOSED") {
+                opp.status = "REGISTRATION_CLOSED";
+                opp.verificationStatus = "VERIFIED";
+              } else if (vResult.status === "VERIFIED_ACTIVE" || vResult.status === "REDIRECTED_VERIFIED" || vResult.status === "LOGIN_REQUIRED") {
+                opp.status = "ACTIVE";
+                opp.verificationStatus = "VERIFIED";
+              }
+            })
+          ),
+          new Promise((resolve) => setTimeout(resolve, 2500)),
+        ]);
       }
 
       this.canonicalOpportunities = evaluatedList;
@@ -391,6 +471,18 @@ export class OpportunityService {
   public async ensureIngested(forceRefresh = false): Promise<CanonicalOpportunity[]> {
     if (this.canonicalOpportunities.length === 0) {
       this.loadFromDiskSync();
+    } else if (!isTestRuntime()) {
+      try {
+        const storePath = this.getStorePath();
+        if (fs.existsSync(storePath)) {
+          const stat = fs.statSync(storePath);
+          if (stat.mtimeMs > this.lastIngestedAt) {
+            this.loadFromDiskSync();
+          }
+        }
+      } catch {
+        // non-fatal
+      }
     }
 
     if (isTestRuntime()) {
@@ -559,20 +651,46 @@ export class OpportunityService {
     allPersonalizedMatches: CandidateOpportunityMatch[];
     preferences: StudentOpportunityPreferences;
     studentContext: {
+      userId: string;
+      fullName: string;
       primaryGoal: string;
+      targetRoles: string[];
+      preferredLocations: string[];
       experienceTarget: string;
       topDemonstratedSkills: string[];
+      topSkillsDetailed: Array<{ name: string; tier: string; evidenceCount: number }>;
       totalEvidenceCount: number;
+      completenessPct: number;
+      missingProfileFields: string[];
+      isProfileIncomplete: boolean;
+      syncedAt: string;
     };
   }> {
     const opps = await this.ensureIngested(options?.forceRefresh);
-    const profile = getStudentIntelligenceProfile(studentId);
-    const prefs = this.getPreferences(studentId, profile, options?.preferences);
+    const unifiedCtx = await getUnifiedStudentOpportunityContext(studentId);
+    const profile = unifiedCtx.dnaProfile;
+    const evidenceItems = getStudentEvidence(studentId);
+    const cachedLookups = {
+      authProfile: getStudentProfileByUserId(studentId),
+      careerMemory: getCareerMemory(studentId),
+    };
+    const prefs = this.getPreferences(studentId, profile, {
+      ...unifiedCtx.inferredPreferences,
+      ...options?.preferences,
+    });
 
-    // Match each active opportunity against Student DNA
+    // Match each active opportunity against live Student DNA + Placement Profile
     const matches: CandidateOpportunityMatch[] = [];
     for (const opp of opps) {
-      const match = OpportunityPersonalizationEngine.matchOpportunity(opp, profile, prefs);
+      const match = OpportunityPersonalizationEngine.matchOpportunity(
+        opp,
+        profile,
+        prefs,
+        undefined,
+        unifiedCtx.eligibilityContext,
+        evidenceItems,
+        cachedLookups
+      );
       matches.push(match);
     }
 
@@ -601,6 +719,7 @@ export class OpportunityService {
 
     const health = this.getSourceHealth();
     const activeSourcesCount = health.filter((e) => e.status === "ACTIVE").length;
+    const feedsConnectedCount = new Set(opps.map((o) => o.source).filter(Boolean)).size;
 
     // Real summary statistics (never fabricated)
     const summary: OpportunityResearchSummary = {
@@ -614,14 +733,12 @@ export class OpportunityService {
       newSinceLastVisit: Math.min(opps.length, 6),
       closingSoonCount,
       sourcesActive: activeSourcesCount,
+      feedsConnected: feedsConnectedCount,
       lastResearchedAt: new Date(this.lastIngestedAt).toISOString(),
     };
 
-    // Top verified capabilities in student context
-    const demonstratedSkills = Object.values(profile.capabilities || {})
-      .filter((c) => c.proficiencyState === "Verified" || c.proficiencyState === "Strong" || c.evidenceLevel >= 2)
-      .map((c) => c.name)
-      .slice(0, 5);
+    // Top verified/demonstrated capabilities in student context (no fabricated skills when incomplete)
+    const demonstratedSkills = unifiedCtx.topSkills.map((s) => s.name).slice(0, 6);
 
     return {
       summary,
@@ -629,10 +746,19 @@ export class OpportunityService {
       allPersonalizedMatches: filteredMatches,
       preferences: prefs,
       studentContext: {
-        primaryGoal: profile.intent?.primaryGoal || "AI/ML Engineer",
+        userId: unifiedCtx.userId,
+        fullName: unifiedCtx.fullName,
+        primaryGoal: unifiedCtx.primaryGoal,
+        targetRoles: unifiedCtx.targetRoles,
+        preferredLocations: unifiedCtx.preferredLocations,
         experienceTarget: profile.intent?.experienceTarget || "Internship",
-        topDemonstratedSkills: demonstratedSkills.length > 0 ? demonstratedSkills : ["Python", "Git", "REST APIs"],
-        totalEvidenceCount: profile.totalEvidenceCount || 12,
+        topDemonstratedSkills: demonstratedSkills,
+        topSkillsDetailed: unifiedCtx.topSkills.slice(0, 8),
+        totalEvidenceCount: profile.totalEvidenceCount,
+        completenessPct: unifiedCtx.completenessPct,
+        missingProfileFields: unifiedCtx.missingProfileFields,
+        isProfileIncomplete: unifiedCtx.isProfileIncomplete,
+        syncedAt: unifiedCtx.syncedAt,
       },
     };
   }
@@ -648,9 +774,16 @@ export class OpportunityService {
     const targetOpp = opps.find((o) => o.id === oppId);
     if (!targetOpp) return null;
 
-    const profile = getStudentIntelligenceProfile(studentId);
-    const prefs = this.getPreferences(studentId, profile);
-    return OpportunityPersonalizationEngine.matchOpportunity(targetOpp, profile, prefs);
+    const unifiedCtx = await getUnifiedStudentOpportunityContext(studentId);
+    const prefs = this.getPreferences(studentId, unifiedCtx.dnaProfile, unifiedCtx.inferredPreferences);
+    return OpportunityPersonalizationEngine.matchOpportunity(
+      targetOpp,
+      unifiedCtx.dnaProfile,
+      prefs,
+      undefined,
+      unifiedCtx.eligibilityContext,
+      getStudentEvidence(studentId)
+    );
   }
 
   /**
@@ -676,9 +809,37 @@ export class OpportunityService {
       if (catFilter && catFilter !== "all") {
         const target = catFilter.toLowerCase();
         const oppType = (m.opportunity.opportunityType || "").toLowerCase();
+        const srcType = (m.opportunity.sourceType || "").toLowerCase();
         const roleCat = (m.opportunity.roleDNA?.roleCategory || "").toLowerCase();
         const classif = (m.opportunity.classification || "").toLowerCase();
-        const matchesCat = oppType.includes(target) || roleCat.includes(target) || classif.includes(target);
+        const tagsStr = (m.opportunity.tags || []).join(" ").toLowerCase();
+
+        let matchesCat =
+          oppType.includes(target) ||
+          roleCat.includes(target) ||
+          classif.includes(target) ||
+          srcType.includes(target);
+
+        if (target === "jobs" || target === "fulltime" || target === "job") {
+          matchesCat = oppType === "full_time" || oppType === "job" || m.opportunity.employmentType === "full_time";
+        } else if (target === "internship" || target === "internships") {
+          matchesCat = oppType === "internship" || m.opportunity.employmentType === "internship";
+        } else if (target === "hackathons" || target === "hackathon") {
+          matchesCat = oppType === "hackathon" || oppType === "competition" || oppType === "challenge";
+        } else if (target === "opensource" || target === "open_source" || target === "programs") {
+          matchesCat =
+            srcType === "open_source" ||
+            oppType === "fellowship" ||
+            oppType === "research" ||
+            oppType === "scholarship" ||
+            oppType === "program" ||
+            oppType === "event" ||
+            tagsStr.includes("open source") ||
+            tagsStr.includes("gsoc");
+        } else if (target === "deadlines") {
+          matchesCat = Boolean(m.opportunity.deadline);
+        }
+
         if (!matchesCat) return false;
       }
 
@@ -933,14 +1094,24 @@ export class OpportunityService {
     if (savedIds.size === 0) return [];
 
     const opps = await this.ensureIngested();
-    const profile = getStudentIntelligenceProfile(studentId);
-    const prefs = this.getPreferences(studentId, profile);
+    const unifiedCtx = await getUnifiedStudentOpportunityContext(studentId);
+    const profile = unifiedCtx.dnaProfile;
+    const prefs = this.getPreferences(studentId, profile, unifiedCtx.inferredPreferences);
 
     const matches: CandidateOpportunityMatch[] = [];
     for (const oppId of savedIds) {
       const opp = opps.find((o) => o.id === oppId);
       if (opp) {
-        matches.push(OpportunityPersonalizationEngine.matchOpportunity(opp, profile, prefs));
+        matches.push(
+          OpportunityPersonalizationEngine.matchOpportunity(
+            opp,
+            profile,
+            prefs,
+            undefined,
+            unifiedCtx.eligibilityContext,
+            getStudentEvidence(studentId)
+          )
+        );
       }
     }
 

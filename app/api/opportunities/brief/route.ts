@@ -1,12 +1,16 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getAllOpportunities } from "@/lib/placement-store";
 import { createNotification } from "@/lib/notifications";
+import { resolveOpportunityStudentId } from "@/lib/opportunities/request-auth";
 
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
   try {
+    const { userId: candidateId } = await resolveOpportunityStudentId(req);
+    if (!candidateId) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
     const { searchParams } = new URL(req.url);
     const opportunityId = searchParams.get("opportunityId");
-    const candidateId = searchParams.get("candidateId") || "student-demo";
 
     const opportunities = await getAllOpportunities();
     const opp = opportunities.find(o => o.id === opportunityId) || opportunities[0];
@@ -46,11 +50,14 @@ export async function GET(req: Request) {
   }
 }
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const { userId: candidateId } = await resolveOpportunityStudentId(req);
+    if (!candidateId) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
     const opportunityId = body.opportunityId;
-    const candidateId = body.candidateId || "student-demo";
     const needs_refresh = body.needs_refresh ?? true;
 
     const opportunities = await getAllOpportunities();

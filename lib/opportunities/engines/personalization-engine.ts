@@ -34,6 +34,14 @@ import {
 } from "@/lib/intelligence/student-intelligence";
 import { getStudentProfileByUserId } from "@/lib/auth/store";
 import { CandidateEligibilityContext, OpportunityEligibilityEngine } from "./eligibility-engine";
+import { buildCognalyzeActionPlanLinks } from "../student-dna-bridge";
+
+const ELIGIBILITY_LABEL_MAP: Record<EligibilityResult["status"], "Eligible" | "Potentially Eligible" | "Not Eligible" | "Insufficient Information"> = {
+  ELIGIBLE: "Eligible",
+  POTENTIALLY_ELIGIBLE: "Potentially Eligible",
+  INELIGIBLE: "Not Eligible",
+  UNKNOWN: "Insufficient Information",
+};
 
 export class OpportunityPersonalizationEngine {
   /**
@@ -43,27 +51,36 @@ export class OpportunityPersonalizationEngine {
     opportunity: CanonicalOpportunity,
     profile: StudentDNAProfile,
     preferences?: StudentOpportunityPreferences,
-    eligibilityOverride?: EligibilityResult
+    eligibilityOverride?: EligibilityResult,
+    candidateContextOverride?: CandidateEligibilityContext,
+    evidenceItemsOverride?: EvidenceItem[],
+    cachedLookups?: {
+      authProfile?: ReturnType<typeof getStudentProfileByUserId>;
+      careerMemory?: ReturnType<typeof getCareerMemory>;
+    }
   ): CandidateOpportunityMatch {
     const studentId = profile.studentId;
-    const evidenceItems = getStudentEvidence(studentId);
-    const careerMemory = getCareerMemory(studentId);
+    const evidenceItems = evidenceItemsOverride || getStudentEvidence(studentId);
+    const careerMemory = cachedLookups?.careerMemory ?? getCareerMemory(studentId);
 
     // 1. Evaluate Eligibility against actual student profile (no hardcoded hallucination)
-    const authProfile = getStudentProfileByUserId(studentId);
+    const authProfile =
+      cachedLookups && "authProfile" in cachedLookups
+        ? cachedLookups.authProfile
+        : getStudentProfileByUserId(studentId);
     const gradYearNum = authProfile?.graduationYear ? parseInt(authProfile.graduationYear, 10) : undefined;
-    const isDemo = studentId === "student-demo";
+    const isDemo = studentId === "student-demo" || studentId === "u-student-sample-001" || studentId === "u-student-sample-002";
 
-    const candidateContext: CandidateEligibilityContext = {
+    const candidateContext: CandidateEligibilityContext = candidateContextOverride || {
       studentId,
       degree: authProfile?.degree || (isDemo ? "B.Tech Computer Science & Engineering" : undefined),
       fieldOfStudy: authProfile?.branch || (isDemo ? "Computer Science" : undefined),
       graduationYear: !isNaN(gradYearNum as any) ? gradYearNum : (isDemo ? 2027 : undefined),
-      isCurrentlyEnrolled: true,
-      yearsOfExperience: 0,
-      currentLocationCountry: authProfile?.location || "India",
+      isCurrentlyEnrolled: isDemo ? true : undefined,
+      yearsOfExperience: authProfile?.experience?.length ? Math.min(2, authProfile.experience.length) : 0,
+      currentLocationCountry: authProfile?.location || (isDemo ? "India" : undefined),
       currentLocationCity: authProfile?.location || (isDemo ? "Bengaluru" : undefined),
-      workAuthorizationCountry: "India",
+      workAuthorizationCountry: authProfile?.location || (isDemo ? "India" : undefined),
       requiresSponsorship: false,
     };
 
@@ -102,11 +119,16 @@ export class OpportunityPersonalizationEngine {
 
     // 3. Multi-Dimensional Breakdown
     const roleAlignment = this.evaluateRoleAlignment(opportunity, profile, preferences);
-    const coreReqTotal = opportunity.requiredSkills.length || 1;
-    const coreReqMatched = opportunity.requiredSkills.filter((s) =>
-      matchedRequirements.includes(s)
-    ).length;
-    const coreReqPercentage = Math.round((coreReqMatched / coreReqTotal) * 100);
+    const hasExplicitReqs = opportunity.requiredSkills.length > 0;
+    const coreReqTotal = hasExplicitReqs ? opportunity.requiredSkills.length : 1;
+    const coreReqMatched = hasExplicitReqs
+      ? opportunity.requiredSkills.filter((s) => matchedRequirements.includes(s)).length
+      : 1;
+    const coreReqPercentage = hasExplicitReqs
+      ? Math.round((coreReqMatched / coreReqTotal) * 100)
+      : roleAlignment === "Weak"
+      ? 35
+      : 50;
 
     const evidenceStrength = this.evaluateOverallEvidenceStrength(evidenceMapping);
     const projectRelevance = this.evaluateProjectRelevance(opportunity, evidenceItems);
@@ -138,11 +160,68 @@ export class OpportunityPersonalizationEngine {
       blockers: eligibilityResult.blockers,
     });
 
-    // 6. Generate Action Plan if BUILD_EVIDENCE
+    // 6. Generate Action Plan & Cognalyze Prep Deep-Links
     let actionPlan: OpportunityActionPlan | undefined;
     if (tier === "BUILD_EVIDENCE" && evidenceGaps.length > 0) {
       actionPlan = this.generateActionPlan(opportunity, evidenceGaps);
     }
+
+    const prepLinks = buildCognalyzeActionPlanLinks({
+      missingSkills: missingRequirements.length > 0 ? missingRequirements : opportunity.requiredSkills.slice(0, 2),
+      opportunityId: opportunity.id,
+      opportunityTitle: opportunity.title,
+      companyName: opportunity.companyName || opportunity.organizer || "Organization",
+      category: opportunity.opportunityType,
+    });
+
+    // Transparent Criteria Breakdown for Student UI (no LLM-invented scores)
+    const matchCriteriaBreakdown = [
+      {
+        criterion: "Required Skills & DNA Evidence Coverage",
+        score: Math.round((coreReqPercentage / 100) * 40),
+        maxScore: 40,
+        detail: `${coreReqMatched}/${coreReqTotal} core skills supported (${evidenceStrength})`,
+      },
+      {
+        criterion: "Role & Career Intent Alignment",
+        score: roleAlignment === "Strong" ? 25 : roleAlignment === "Moderate" ? 15 : 5,
+        maxScore: 25,
+        detail: `Target "${profile.intent?.primaryGoal || "Engineering"}" vs "${opportunity.roleDNA.roleCategory}" (${roleAlignment})`,
+      },
+      {
+        criterion: "Project & Artifact Depth",
+        score: projectRelevance === "Strong" ? 15 : projectRelevance === "Moderate" ? 9 : 2,
+        maxScore: 15,
+        detail: `Project & GitHub artifact overlap (${projectRelevance})`,
+      },
+      {
+        criterion: "Eligibility & Experience Fit",
+        score: eligibilityResult.status === "INELIGIBLE" ? 0 : experienceFit === "Strong" ? 10 : experienceFit === "Moderate" ? 6 : 2,
+        maxScore: 10,
+        detail: `${ELIGIBILITY_LABEL_MAP[eligibilityResult.status]} (${experienceFit} experience fit)`,
+      },
+      {
+        criterion: "Location, Trajectory & Freshness",
+        score: Math.min(10, (preferenceFit === "Strong" ? 4 : preferenceFit === "Moderate" ? 2 : 0) + (trajectoryFit === "Strong" ? 3 : 2) + (opportunity.freshness === "FRESH" ? 3 : 2)),
+        maxScore: 10,
+        detail: `${opportunity.location || "Global"} (${opportunity.remoteType})`,
+      },
+    ];
+
+    const matchPercentage = eligibilityResult.status === "INELIGIBLE"
+      ? Math.min(35, internalScore)
+      : Math.max(0, Math.min(100, internalScore));
+
+    const recommendedNextAction =
+      tier === "APPLY_NOW"
+        ? `Apply directly via verified portal and tailor resume bullets for ${opportunity.companyName}.`
+        : tier === "BUILD_EVIDENCE" && evidenceGaps[0]
+        ? `Build verifiable proof in ${evidenceGaps[0].skill} via Cognalyze Project Lab / Skill Practice before applying.`
+        : tier === "NOT_ELIGIBLE"
+        ? eligibilityResult.blockers[0] || "Save to track future cohorts; hard eligibility constraint not currently satisfied."
+        : tier === "VERIFY"
+        ? "Verify academic eligibility & location criteria on the official posting before applying."
+        : prepLinks[0]?.label || "Explore requirements and save if interested.";
 
     // 7. Transparent Provenance Explanations: Why this candidate, opportunity, now
     const why = this.generateWhyExplanations(
@@ -163,10 +242,15 @@ export class OpportunityPersonalizationEngine {
       opportunityId: opportunity.id,
       opportunity,
       eligibilityResult,
+      eligibilityLabel: ELIGIBILITY_LABEL_MAP[eligibilityResult.status],
       recommendation: tier,
       recommendationReason: reason,
       priority,
       internalScore,
+      matchPercentage,
+      matchCriteriaBreakdown,
+      recommendedNextAction,
+      prepLinks,
       matchBreakdown: {
         roleAlignment,
         coreRequirementCoverage: {
@@ -210,7 +294,9 @@ export class OpportunityPersonalizationEngine {
       }
       const techKeywords = [
         "python", "machine learning", "ml", "dsa", "algorithms", "data structures",
-        "sql", "git", "fastapi", "react", "docker", "aws", "pytorch", "rest", "api"
+        "sql", "postgres", "postgresql", "git", "fastapi", "react", "next", "node",
+        "docker", "aws", "pytorch", "scikit", "rest", "api", "typescript", "javascript",
+        "oop", "object-oriented", "distributed", "linux", "c++", "java", "go"
       ];
       for (const kw of techKeywords) {
         if (canonicalLower.includes(kw) && cLower.includes(kw)) {
@@ -234,7 +320,9 @@ export class OpportunityPersonalizationEngine {
       }
       const techKeywords = [
         "python", "machine learning", "ml", "dsa", "algorithms", "data structures",
-        "sql", "git", "fastapi", "react", "docker", "aws", "pytorch", "scikit", "rest", "api"
+        "sql", "postgres", "postgresql", "git", "fastapi", "react", "next", "node",
+        "docker", "aws", "pytorch", "scikit", "rest", "api", "typescript", "javascript",
+        "oop", "object-oriented", "distributed", "linux", "c++", "java", "go"
       ];
       for (const kw of techKeywords) {
         if (
@@ -317,15 +405,19 @@ export class OpportunityPersonalizationEngine {
 
     const allTargets = [primaryGoal, ...secondaryGoals, ...targetRoles].filter(Boolean);
 
-    // Strong alignment if exact match or high overlap
+    // Strong alignment if exact match or domain/skill synergy
     const isStrong = allTargets.some((target) => {
       if (!target) return false;
+      const oppTitleLower = (opp.normalizedTitle || opp.title || "").toLowerCase();
       return (
         oppCategory.includes(target) ||
         target.includes(oppCategory) ||
-        (target.includes("ai") && (oppCategory.includes("ml") || oppCategory.includes("ai") || oppCategory.includes("data"))) ||
-        (target.includes("swe") && (oppCategory.includes("software") || oppCategory.includes("full-stack") || oppCategory.includes("backend"))) ||
-        (target.includes("backend") && oppCategory.includes("backend"))
+        oppTitleLower.includes(target) ||
+        (target.includes("ai") && (oppCategory.includes("ml") || oppCategory.includes("ai") || oppCategory.includes("data") || oppTitleLower.includes("ml") || oppTitleLower.includes("ai") || oppTitleLower.includes("engineer"))) ||
+        ((target.includes("swe") || target.includes("software")) && (oppCategory.includes("software") || oppCategory.includes("full") || oppCategory.includes("backend") || oppCategory.includes("engineering") || oppTitleLower.includes("software") || oppTitleLower.includes("engineer"))) ||
+        (target.includes("backend") && (oppCategory.includes("backend") || oppCategory.includes("distributed") || oppCategory.includes("infrastructure") || oppCategory.includes("software") || oppTitleLower.includes("backend"))) ||
+        (target.includes("full") && (oppCategory.includes("full") || oppCategory.includes("frontend") || oppCategory.includes("react") || oppTitleLower.includes("stack"))) ||
+        (target.includes("data") && (oppCategory.includes("data") || oppCategory.includes("analytics") || oppCategory.includes("ml")))
       );
     });
 
@@ -599,9 +691,12 @@ export class OpportunityPersonalizationEngine {
       };
     }
 
-    // 4. Strong Candidate Alignment -> APPLY_NOW vs BUILD_EVIDENCE
-    if (params.roleAlignment === "Strong") {
-      if (params.coreReqPercentage >= 60 && (params.evidenceStrength === "Strong" || params.evidenceStrength === "Supported")) {
+    // 4. Strong / Core Candidate Alignment -> APPLY_NOW vs BUILD_EVIDENCE
+    if (params.roleAlignment === "Strong" || (params.roleAlignment === "Moderate" && params.coreReqPercentage >= 75)) {
+      if (
+        (params.coreReqPercentage >= 60 && (params.evidenceStrength === "Strong" || params.evidenceStrength === "Supported")) ||
+        (params.coreReqPercentage >= 50 && params.evidenceStrength === "Strong")
+      ) {
         return {
           tier: "APPLY_NOW",
           priority: "HIGH",
@@ -611,7 +706,7 @@ export class OpportunityPersonalizationEngine {
 
       // If they have fixable gaps
       const mustHaveGaps = params.evidenceGaps.filter((g) => g.isMustHave);
-      if (mustHaveGaps.length >= 1 && mustHaveGaps.length <= 3) {
+      if (mustHaveGaps.length >= 1 && mustHaveGaps.length <= 4) {
         return {
           tier: "BUILD_EVIDENCE",
           priority: "HIGH",
@@ -653,7 +748,7 @@ export class OpportunityPersonalizationEngine {
       projectIdea: `Design and implement a working service incorporating ${skillList} with automated unit tests and Dockerized deployment.`,
       deliverable: `Public GitHub repository featuring clean architecture, README architecture diagram, and live demo link.`,
       targetSkills: missingSkills,
-      actionUrl: `/student/actions?targetSkill=${encodeURIComponent(missingSkills[0] || "")}`,
+      actionUrl: `/student/projects?focus=${encodeURIComponent(missingSkills[0] || "")}`,
     };
   }
 

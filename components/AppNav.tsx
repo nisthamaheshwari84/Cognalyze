@@ -32,6 +32,7 @@ import {
   MessageSquare,
   Bot,
   UserCheck,
+  FolderGit2,
 } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
 import CognalyzeLogo from "@/components/CognalyzeLogo";
@@ -203,17 +204,18 @@ export default function AppNav({ role = "student" }: AppNavProps) {
     { href: "/recruiter/quality-of-hire", label: "Evidence", icon: ShieldCheck },
     { href: "/recruiter/interviews", label: "Interviews", icon: Video },
     { href: "/post", label: "Post Feed", icon: MessageSquare },
-    { href: "/student/opportunities", label: "Opportunities", icon: Compass },
+    { href: "/opportunities", label: "Opportunity Radar", icon: Compass },
   ];
 
   const studentNavItems: NavItem[] = [
     { href: "/student/dashboard", label: "Overview", icon: LayoutDashboard },
     { href: "/student/placement-profile", label: "Placement Profile", icon: UserCheck, badge: "Core" },
     { href: "/student/dna", label: "Student DNA", icon: Dna, badge: "Live" },
-    { href: "/student/opportunities", label: "Opportunities", icon: Compass },
+    { href: "/opportunities", label: "Opportunity Radar", icon: Compass, badge: "Live" },
     { href: "/student/applications", label: "Applications", icon: FileCheck },
     { href: "/resume", label: "Resume", icon: FileText },
     { href: "/student/practice-interview", label: "Personalized Interview Arena", icon: Sparkles, badge: "AI" },
+    { href: "/student/projects", label: "Project Lab", icon: FolderGit2, badge: "New" },
     { href: "/skill-practice", label: "Skill Practice Hub", icon: Target },
     { href: "/recruitment-simulation", label: "Recruitment Simulation", icon: Award },
     { href: "/dsa-tracker", label: "DSA Tracker", icon: Code2 },
@@ -230,6 +232,14 @@ export default function AppNav({ role = "student" }: AppNavProps) {
     }
     if (href === "/student/placement-profile") {
       return pathname === "/student/placement-profile" || pathname.startsWith("/student/placement-profile/");
+    }
+    if (href === "/opportunities" || href === "/student/opportunities") {
+      return (
+        pathname === "/opportunities" ||
+        pathname.startsWith("/opportunities/") ||
+        pathname === "/student/opportunities" ||
+        pathname.startsWith("/student/opportunities/")
+      );
     }
     if (href === "/skill-practice") {
       return (
@@ -272,6 +282,9 @@ export default function AppNav({ role = "student" }: AppNavProps) {
         pathname === "/student/gd-practice" ||
         pathname.startsWith("/student/gd-practice/")
       );
+    }
+    if (href === "/student/projects") {
+      return pathname === "/student/projects" || pathname.startsWith("/student/projects/");
     }
     if (href === "/student/ai-mentor") {
       return (

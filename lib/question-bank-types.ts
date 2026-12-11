@@ -49,12 +49,33 @@ export type QuestionSourceType =
   | "Community-Sourced Question"
   | "AI-Generated Practice Question";
 
+export type AttributionTier =
+  | "verified_company_question"
+  | "reported_interview_experience"
+  | "known_company_pattern"
+  | "cognalyze_practice";
+
+export type QuestionQualityStatus =
+  | "draft"
+  | "reviewed"
+  | "verified"
+  | "needs_revision"
+  | "deprecated";
+
 export type QuestionDifficulty = "Easy" | "Medium" | "Hard";
 
 export interface TestCase {
   input: string;
   expectedOutput: string;
   explanation?: string;
+  isHidden?: boolean;
+  args?: any[];
+}
+
+export interface ProgressiveHintStage {
+  stage: 1 | 2 | 3 | 4 | 5;
+  label: "Direction" | "Pattern" | "Key Observation" | "Pseudocode" | "Partial Implementation";
+  content: string;
 }
 
 export interface QuestionItem {
@@ -70,13 +91,25 @@ export interface QuestionItem {
   subtopic?: string;
   difficulty: QuestionDifficulty;
   sourceType: QuestionSourceType;
+  attributionTier?: AttributionTier;
+  evidenceConfidence?: "High" | "Medium" | "Pattern";
   source?: string;
   sourceUrl?: string;
+  lastVerifiedAt?: string;
   verified: boolean;
+  qualityStatus?: QuestionQualityStatus;
+  qualityScore?: number;
+  version?: number;
   codeSnippet?: string;
-  starterCode?: Record<string, string>; // e.g. python, java, cpp, javascript
+  functionName?: string;
+  starterCode?: Record<string, string>; // e.g. python, java, cpp, javascript, typescript, sql
   testCases?: TestCase[];
+  hiddenTestCases?: TestCase[];
+  constraints?: string[];
+  answerOptions?: string[];
+  correctOptionIndex?: number;
   hints?: string[];
+  hintStages?: ProgressiveHintStage[];
   explanation: string;
   solution: string;
   timeComplexity?: string;

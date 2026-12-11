@@ -104,11 +104,22 @@ export class OpportunityDeduplicator {
       newDisjoint: 0,
     };
 
-    // Indexes for fast exact lookups
-    const externalKeyIndex = new Map<string, string>(); // sourceId:externalId -> oppId
+    // Indexes for fast O(N) lookups across 20k+ opportunities
+    const externalKeyIndex = new Map<string, string>(); // source:externalId -> oppId
     const reqIndex = new Map<string, string>(); // org:req:id -> oppId
     const canonicalUrlIndex = new Map<string, string>(); // cleanUrl -> oppId
     const exactDeterministicIndex = new Map<string, string>(); // org:title:category:loc -> oppId
+    const orgBucketIndex = new Map<string, CanonicalOpportunity[]>(); // cleanOrg -> items in org
+
+    const pushOrgBucket = (cleanOrg: string, opp: CanonicalOpportunity) => {
+      if (!cleanOrg) return;
+      let bucket = orgBucketIndex.get(cleanOrg);
+      if (!bucket) {
+        bucket = [];
+        orgBucketIndex.set(cleanOrg, bucket);
+      }
+      bucket.push(opp);
+    };
 
     for (const [id, opp] of catalogMap.entries()) {
       if (opp.sourceId) {
@@ -118,6 +129,7 @@ export class OpportunityDeduplicator {
         externalKeyIndex.set(`canon:${opp.canonicalOpportunityId}`, id);
       }
       const cleanOrg = this.cleanOrgName(opp.companyName);
+      pushOrgBucket(cleanOrg, opp);
       const reqId = opp.sourceMetadata?.requisitionId;
       if (reqId) {
         reqIndex.set(`${cleanOrg}:req:${reqId}`, id);
@@ -179,13 +191,30 @@ export class OpportunityDeduplicator {
         continue;
       }
 
-      // Stage 5: Ambiguous / Similar Title Match
-      // Check if same organization has a very similar title but differing level/details
+      // Stage 5: Ambiguous / Similar Title Match (O(1) org-bucketed lookup, skips distinct IDs on same ATS feed)
       let foundAmbiguous: { target: CanonicalOpportunity; score: number } | null = null;
+      const incomingTitleClean = this.cleanTitle(incomingOpp.title);
+      const orgBucket = orgBucketIndex.get(cleanOrg);
 
-      for (const existing of catalogMap.values()) {
-        if (this.cleanOrgName(existing.companyName) === cleanOrg) {
-          const sim = calculateStringSimilarity(this.cleanTitle(existing.title), this.cleanTitle(incomingOpp.title));
+      if (orgBucket && orgBucket.length > 0 && orgBucket.length <= 200) {
+        for (const existing of orgBucket) {
+          // If both come from the exact same official feed with distinct external IDs, skip fuzzy conflict check
+          if (
+            existing.source === incomingOpp.source &&
+            existing.sourceId &&
+            incomingOpp.sourceId &&
+            existing.sourceId !== incomingOpp.sourceId
+          ) {
+            continue;
+          }
+          const existingTitleClean = this.cleanTitle(existing.title);
+          const maxLen = Math.max(existingTitleClean.length, incomingTitleClean.length);
+          if (maxLen === 0) continue;
+          // Mathematical lower bound: if length difference > 25%, similarity is guaranteed < 0.75
+          if (Math.abs(existingTitleClean.length - incomingTitleClean.length) / maxLen > 0.25) {
+            continue;
+          }
+          const sim = calculateStringSimilarity(existingTitleClean, incomingTitleClean);
           if (sim >= 0.75 && sim < 1.0) {
             foundAmbiguous = { target: existing, score: sim };
             break;
@@ -198,6 +227,7 @@ export class OpportunityDeduplicator {
         // Record as separate opportunity with 'needs_review' status and log duplicate review candidate
         incomingOpp.status = "needs_review";
         catalogMap.set(incomingOpp.id, incomingOpp);
+        pushOrgBucket(cleanOrg, incomingOpp);
 
         duplicateReviews.push({
           canonicalOpportunityId: foundAmbiguous.target.id,
@@ -217,6 +247,7 @@ export class OpportunityDeduplicator {
 
       // Stage 6: Disjoint Opportunity -> Add as new
       catalogMap.set(incomingOpp.id, incomingOpp);
+      pushOrgBucket(cleanOrg, incomingOpp);
       if (externalKey) externalKeyIndex.set(externalKey, incomingOpp.id);
       if (cleanUrl) canonicalUrlIndex.set(cleanUrl, incomingOpp.id);
       exactDeterministicIndex.set(detKey, incomingOpp.id);

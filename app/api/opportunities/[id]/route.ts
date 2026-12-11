@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { opportunityService } from "@/lib/opportunities/opportunity-service";
-import { getAuthenticatedContext } from "@/lib/auth/server";
+import { resolveOpportunityStudentId } from "@/lib/opportunities/request-auth";
 import { dynamicPreparationEngine } from "@/lib/opportunities/engines/dynamic-preparation-engine";
 import { CanonicalOpportunity } from "@/lib/opportunities/types";
 import { OpportunityData } from "@/lib/ai/placement-intelligence";
@@ -59,10 +59,8 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await getAuthenticatedContext(request);
+    const { userId: studentId } = await resolveOpportunityStudentId(request);
     const { id } = await context.params;
-    const { searchParams } = new URL(request.url);
-    const studentId = auth?.user?.id || searchParams.get("studentId") || searchParams.get("candidateId") || "student-demo";
 
     if (!id) {
       return NextResponse.json(
@@ -210,7 +208,10 @@ export async function GET(
     }
 
     const resolvedOpp: OpportunityData = legacyOpp || mapCanonicalToOpportunityData(canonicalOpp!);
-    let match = canonicalOpp ? await opportunityService.getOpportunityById(canonicalOpp.id, studentId) : null;
+    let match =
+      canonicalOpp && studentId
+        ? await opportunityService.getOpportunityById(canonicalOpp.id, studentId)
+        : null;
 
     // Load actual student DNA to personalize preparation plan
     let studentDNA: any = null;

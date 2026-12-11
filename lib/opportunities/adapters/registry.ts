@@ -249,6 +249,7 @@ export class OpportunitySourceRegistry {
     let successful = 0;
     let failed = 0;
 
+    const activeAdapters: IOpportunitySourceAdapter[] = [];
     for (const adapter of this.adapters.values()) {
       const entry = this.registryEntries.get(adapter.id);
 
@@ -260,79 +261,85 @@ export class OpportunitySourceRegistry {
         };
         continue;
       }
-
-      const runStart = Date.now();
-
-      try {
-        const rawItems = await adapter.discover(query);
-        rawList.push(...rawItems);
-
-        let validCount = 0;
-        let rejectedCount = 0;
-
-        for (const raw of rawItems) {
-          try {
-            const canonical = adapter.normalize(raw);
-            const isValid = await adapter.validate(canonical);
-            if (isValid) {
-              canonicalList.push(canonical);
-              validCount++;
-            } else {
-              rejectedCount++;
-            }
-          } catch (normErr) {
-            rejectedCount++;
-            console.warn(`[OpportunityRegistry] Normalization failed for ${raw.id}:`, normErr);
-          }
-        }
-
-        const duration = Date.now() - runStart;
-        if (entry) {
-          entry.lastRunAt = new Date().toISOString();
-          entry.lastSuccessfulRunAt = new Date().toISOString();
-          entry.lastSyncedAt = new Date().toISOString();
-          entry.totalOpportunities = rawItems.length;
-          entry.recordsFetched = rawItems.length;
-          entry.recordsInserted = validCount;
-          entry.recordsAccepted = validCount;
-          entry.recordsRejected = rejectedCount;
-          entry.durationMs = duration;
-          entry.status = "ACTIVE";
-          entry.successRate = 100;
-          entry.lastError = undefined;
-        }
-
-        sourceDetails[adapter.id] = {
-          status: "ACTIVE",
-          fetched: rawItems.length
-        };
-        successful++;
-      } catch (adapterErr: any) {
-        console.error(`[OpportunityRegistry] Adapter ${adapter.name} failed:`, adapterErr);
-        const duration = Date.now() - runStart;
-        const errMsg = adapterErr?.message || "Unknown adapter error";
-        const isRateLimit = errMsg.includes("429") || errMsg.toLowerCase().includes("rate limit");
-        const isAuth = errMsg.includes("401") || errMsg.includes("403") || errMsg.toLowerCase().includes("authorization");
-
-        const status: ConnectorStatus = isRateLimit ? "LIMITED" : isAuth ? "REQUIRES_AUTH" : "ERROR";
-
-        if (entry) {
-          entry.lastRunAt = new Date().toISOString();
-          entry.lastFailureAt = new Date().toISOString();
-          entry.lastError = errMsg;
-          entry.durationMs = duration;
-          entry.status = status;
-          entry.successRate = Math.max(0, entry.successRate - 20);
-        }
-
-        sourceDetails[adapter.id] = {
-          status,
-          fetched: 0,
-          error: errMsg
-        };
-        failed++;
-      }
+      activeAdapters.push(adapter);
     }
+
+    await Promise.allSettled(
+      activeAdapters.map(async (adapter) => {
+        const entry = this.registryEntries.get(adapter.id);
+        const runStart = Date.now();
+
+        try {
+          const rawItems = await adapter.discover(query);
+          rawList.push(...rawItems);
+
+          let validCount = 0;
+          let rejectedCount = 0;
+
+          for (const raw of rawItems) {
+            try {
+              const canonical = adapter.normalize(raw);
+              const isValid = await adapter.validate(canonical);
+              if (isValid) {
+                canonicalList.push(canonical);
+                validCount++;
+              } else {
+                rejectedCount++;
+              }
+            } catch (normErr) {
+              rejectedCount++;
+              console.warn(`[OpportunityRegistry] Normalization failed for ${raw.id}:`, normErr);
+            }
+          }
+
+          const duration = Date.now() - runStart;
+          if (entry) {
+            entry.lastRunAt = new Date().toISOString();
+            entry.lastSuccessfulRunAt = new Date().toISOString();
+            entry.lastSyncedAt = new Date().toISOString();
+            entry.totalOpportunities = rawItems.length;
+            entry.recordsFetched = rawItems.length;
+            entry.recordsInserted = validCount;
+            entry.recordsAccepted = validCount;
+            entry.recordsRejected = rejectedCount;
+            entry.durationMs = duration;
+            entry.status = "ACTIVE";
+            entry.successRate = 100;
+            entry.lastError = undefined;
+          }
+
+          sourceDetails[adapter.id] = {
+            status: "ACTIVE",
+            fetched: rawItems.length
+          };
+          successful++;
+        } catch (adapterErr: any) {
+          console.error(`[OpportunityRegistry] Adapter ${adapter.name} failed:`, adapterErr);
+          const duration = Date.now() - runStart;
+          const errMsg = adapterErr?.message || "Unknown adapter error";
+          const isRateLimit = errMsg.includes("429") || errMsg.toLowerCase().includes("rate limit");
+          const isAuth = errMsg.includes("401") || errMsg.includes("403") || errMsg.toLowerCase().includes("authorization");
+
+          const status: ConnectorStatus = isRateLimit ? "LIMITED" : isAuth ? "REQUIRES_AUTH" : "ERROR";
+
+          if (entry) {
+            entry.lastRunAt = new Date().toISOString();
+            entry.lastFailureAt = new Date().toISOString();
+            entry.lastError = errMsg;
+            entry.durationMs = duration;
+            entry.status = status;
+            entry.successRate = Math.max(0, entry.successRate - 20);
+          }
+
+          sourceDetails[adapter.id] = {
+            status,
+            fetched: 0,
+            error: errMsg
+          };
+          failed++;
+        }
+      })
+    );
 
     return {
       rawOpportunities: rawList,

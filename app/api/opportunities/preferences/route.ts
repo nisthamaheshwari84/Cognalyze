@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { opportunityService } from "@/lib/opportunities/opportunity-service";
-import { getAuthenticatedContext } from "@/lib/auth/server";
+import { resolveOpportunityStudentId } from "@/lib/opportunities/request-auth";
 
 /**
  * GET /api/opportunities/preferences
@@ -8,12 +8,13 @@ import { getAuthenticatedContext } from "@/lib/auth/server";
  */
 export async function GET(request: NextRequest) {
   try {
-    const auth = await getAuthenticatedContext(request);
-    const { searchParams } = new URL(request.url);
-    const studentId = auth?.user?.id || (searchParams.get("studentId") === "student-demo" ? "student-demo" : null);
+    const { userId: studentId } = await resolveOpportunityStudentId(request);
 
     if (!studentId) {
-      return NextResponse.json({ success: true, preferences: null });
+      return NextResponse.json(
+        { success: false, error: "Unauthorized. Authentication is required." },
+        { status: 401 }
+      );
     }
 
     const preferences = opportunityService.getPreferences(studentId);
@@ -33,9 +34,8 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const auth = await getAuthenticatedContext(request);
     const body = await request.json();
-    const studentId = auth?.user?.id || (body.studentId === "student-demo" ? "student-demo" : null);
+    const { userId: studentId } = await resolveOpportunityStudentId(request);
 
     if (!studentId) {
       return NextResponse.json(

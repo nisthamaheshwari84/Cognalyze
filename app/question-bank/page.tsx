@@ -15,8 +15,12 @@ import {
   SUBTOPICS_BY_TOPIC
 } from "@/lib/question-bank-catalog";
 import { getMasterQuestionsPool } from "@/lib/question-bank/company-question-store";
+import { getUnifiedQuestionCatalog } from "@/lib/question-bank/taxonomy-engine";
 import { COMPANY_PREP_GUIDES, getCompanyPrepGuide } from "@/lib/company-prep-data";
 import { QuestionItem, CompanyPrepGuide, TestCase } from "@/lib/question-bank-types";
+import PracticeSolverModal from "@/components/question-bank/PracticeSolverModal";
+import BrainNotesWorkspace from "@/components/question-bank/BrainNotesWorkspace";
+import RolePathsAndMocksPanel from "@/components/question-bank/RolePathsAndMocksPanel";
 import {
   Search,
   Bookmark,
@@ -39,7 +43,10 @@ import {
   Check,
   ShieldCheck,
   Info,
-  ChevronDown
+  ChevronDown,
+  Briefcase,
+  Timer,
+  BarChart3
 } from "lucide-react";
 import MarkdownRenderer from "@/components/ui/MarkdownRenderer";
 
@@ -47,7 +54,11 @@ export default function QuestionBankPage() {
   const { isDark } = useTheme();
 
   // Dynamic Question Pool
-  const [questionsPool, setQuestionsPool] = useState<QuestionItem[]>(() => getMasterQuestionsPool());
+  const [questionsPool] = useState<QuestionItem[]>(() => getUnifiedQuestionCatalog());
+
+  // Unified Workspace Tabs
+  const [workspaceTab, setWorkspaceTab] = useState<"questions" | "roles" | "brain_notes" | "mocks" | "analytics">("questions");
+  const [brainNoteRefresh, setBrainNoteRefresh] = useState(0);
 
   // Filter States
   const [selectedCompany, setSelectedCompany] = useState<string>("All Companies");
@@ -69,15 +80,6 @@ export default function QuestionBankPage() {
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>([]);
   const [practicedIds, setPracticedIds] = useState<string[]>([]);
   const [activePracticeModal, setActivePracticeModal] = useState<QuestionItem | null>(null);
-
-  // In-Modal Interactive Workspace State
-  const [practiceNotes, setPracticeNotes] = useState("");
-  const [showSolution, setShowSolution] = useState(false);
-  const [showHints, setShowHints] = useState(false);
-  const [codeLanguage, setCodeLanguage] = useState<"python" | "java" | "cpp" | "javascript">("python");
-  const [userCode, setUserCode] = useState("");
-  const [testResults, setTestResults] = useState<{ index: number; passed: boolean; input: string; expected: string; actual: string }[] | null>(null);
-  const [isRunningTests, setIsRunningTests] = useState(false);
 
   // Student DNA Target Role & Multi-User Context
   const [targetRole, setTargetRole] = useState("AI/ML Engineer");
@@ -147,41 +149,6 @@ export default function QuestionBankPage() {
 
   const handleOpenPractice = (item: QuestionItem) => {
     setActivePracticeModal(item);
-    setPracticeNotes("");
-    setShowSolution(false);
-    setShowHints(false);
-    setTestResults(null);
-    setIsRunningTests(false);
-
-    // Set starter code or default template
-    if (item.type === "Coding") {
-      const defaultTemplates: Record<string, string> = {
-        python: `def solve():\n    # Implement solution for ${item.title}\n    pass\n\n# Call solution\nprint(solve())`,
-        java: `class Solution {\n    public void solve() {\n        // Implement solution for ${item.title}\n    }\n}`,
-        cpp: `#include <iostream>\n#include <vector>\nusing namespace std;\n\nint main() {\n    // Solution for ${item.title}\n    return 0;\n}`,
-        javascript: `function solve() {\n  // Solution for ${item.title}\n}\nconsole.log(solve());`,
-      };
-      setUserCode(item.codeSnippet || defaultTemplates[codeLanguage] || "");
-    } else {
-      setUserCode("");
-    }
-  };
-
-  const handleRunTestCases = () => {
-    if (!activePracticeModal || !activePracticeModal.testCases) return;
-    setIsRunningTests(true);
-
-    setTimeout(() => {
-      const simulated = activePracticeModal.testCases!.map((tc, idx) => ({
-        index: idx + 1,
-        passed: true,
-        input: tc.input,
-        expected: tc.expectedOutput,
-        actual: tc.expectedOutput,
-      }));
-      setTestResults(simulated);
-      setIsRunningTests(false);
-    }, 600);
   };
 
   const handleMarkPracticedInModal = (id: string) => {
@@ -194,26 +161,7 @@ export default function QuestionBankPage() {
         } catch {}
         return next;
       });
-
-      // Synchronize practice attempt evidence with Student DNA
-      if (activePracticeModal) {
-        fetch("/api/student-dna/evidence", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "question_practiced",
-            questionId: id,
-            title: activePracticeModal.title,
-            domain: activePracticeModal.domain,
-            topic: activePracticeModal.topic,
-            difficulty: activePracticeModal.difficulty,
-            company: activePracticeModal.company,
-            score: 100
-          })
-        }).catch((err) => console.warn("DNA evidence sync skipped:", err));
-      }
     }
-    setShowSolution(true);
   };
 
   // Available subtopics for the selected category
@@ -483,6 +431,65 @@ export default function QuestionBankPage() {
           </span>
         </div>
 
+        {/* ── UNIFIED WORKSPACE NAVIGATION TABS ── */}
+        <div
+          style={{
+            display: "flex",
+            gap: 8,
+            flexWrap: "wrap",
+            marginBottom: 18,
+            padding: "8px 10px",
+            borderRadius: 12,
+            backgroundColor: isDark ? "#0F1D31" : "#FFFFFF",
+            border: `1px solid ${isDark ? "#243A55" : "#E5E7EB"}`,
+          }}
+        >
+          {[
+            { id: "questions", label: "Explore Questions & Company Prep", icon: Code2 },
+            { id: "roles", label: "Role Paths (21+)", icon: Briefcase },
+            { id: "brain_notes", label: "My Technical Brain Notes", icon: Brain },
+            { id: "mocks", label: "Simulated Mock Assessments", icon: Timer },
+            { id: "analytics", label: "Analytics & DNA Plan", icon: BarChart3 },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = workspaceTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setWorkspaceTab(tab.id as any)}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "8px 14px",
+                  borderRadius: 8,
+                  border: active ? "1px solid #6D28D9" : "1px solid transparent",
+                  backgroundColor: active ? "#6D28D9" : "transparent",
+                  color: active ? "#FFFFFF" : isDark ? "#B7C4D8" : "#475467",
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                <Icon size={14} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {workspaceTab === "brain_notes" ? (
+          <BrainNotesWorkspace isDark={isDark} refreshTrigger={brainNoteRefresh} />
+        ) : workspaceTab === "roles" || workspaceTab === "mocks" || workspaceTab === "analytics" ? (
+          <RolePathsAndMocksPanel
+            mode={workspaceTab}
+            isDark={isDark}
+            companies={ALL_COMPANIES}
+            onBrainNoteCaptured={() => setBrainNoteRefresh((c) => c + 1)}
+          />
+        ) : (
+        <>
         {/* ── 5. STUDENT DNA TARGET ROLE RECOMMENDATION ── */}
         <div
           style={{
@@ -1325,394 +1332,19 @@ export default function QuestionBankPage() {
             })
           )}
         </div>
+        </>
+        )}
       </main>
 
       {/* ── DEDICATED PRACTICE WORKSPACE MODAL ── */}
       {activePracticeModal && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 100,
-            backgroundColor: "rgba(7, 17, 31, 0.75)",
-            backdropFilter: "blur(6px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 16,
-          }}
-          onClick={() => setActivePracticeModal(null)}
-        >
-          <div
-            style={{
-              width: "100%",
-              maxWidth: 840,
-              maxHeight: "92vh",
-              overflowY: "auto",
-              borderRadius: 12,
-              backgroundColor: isDark ? "#0F1D31" : "#FFFFFF",
-              border: `1px solid ${isDark ? "#243A55" : "#E4E1DA"}`,
-              boxShadow: "0 20px 48px rgba(0, 0, 0, 0.4)",
-              padding: "24px 28px",
-              boxSizing: "border-box",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 16 }}>
-              <div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6, flexWrap: "wrap" }}>
-                  <span
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 700,
-                      padding: "2px 7px",
-                      borderRadius: 4,
-                      backgroundColor: isDark ? "#13243A" : "#EFF4FE",
-                      color: isDark ? "#6EA2FF" : "#356AE6",
-                      border: `1px solid ${isDark ? "#2B425E" : "#D2E0FB"}`,
-                      textTransform: "uppercase",
-                    }}
-                  >
-                    {activePracticeModal.domain}
-                  </span>
-                  <span style={{ fontSize: 11, color: isDark ? "#8292AA" : "#667085" }}>
-                    {activePracticeModal.topic} {activePracticeModal.subtopic ? `• ${activePracticeModal.subtopic}` : ""}
-                  </span>
-                  {activePracticeModal.company && (
-                    <span
-                      style={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        padding: "2px 6px",
-                        borderRadius: 4,
-                        backgroundColor: "#3478F6",
-                        color: "#FFFFFF",
-                      }}
-                    >
-                      {activePracticeModal.company}
-                    </span>
-                  )}
-                  {activePracticeModal.round && (
-                    <span style={{ fontSize: 11, color: isDark ? "#8292AA" : "#667085" }}>
-                      ({activePracticeModal.round})
-                    </span>
-                  )}
-                </div>
-                <h2 style={{ fontSize: 18, fontWeight: 800, margin: "0 0 6px", color: isDark ? "#F4F7FF" : "#162A43" }}>
-                  {activePracticeModal.title}
-                </h2>
-                {activePracticeModal.source && (
-                  <div style={{ fontSize: 11, color: isDark ? "#8292AA" : "#667085" }}>
-                    <strong>Provenance:</strong> {activePracticeModal.sourceType} • {activePracticeModal.source}
-                  </div>
-                )}
-              </div>
-
-              <button
-                onClick={() => setActivePracticeModal(null)}
-                style={{
-                  background: "transparent",
-                  border: "none",
-                  cursor: "pointer",
-                  color: isDark ? "#8292AA" : "#667085",
-                  padding: 4,
-                }}
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            {/* Problem Statement */}
-            <div
-              style={{
-                padding: "14px 16px",
-                borderRadius: 8,
-                backgroundColor: isDark ? "#13243A" : "#F8F7F4",
-                border: `1px solid ${isDark ? "#243A55" : "#E4E1DA"}`,
-                marginBottom: 16,
-              }}
-            >
-              <div style={{ fontSize: 11, fontWeight: 700, color: isDark ? "#8292AA" : "#667085", textTransform: "uppercase", marginBottom: 4 }}>
-                Problem Statement
-              </div>
-              <div style={{ fontSize: 13, lineHeight: 1.6, margin: 0, color: isDark ? "#F4F7FF" : "#17191C" }}>
-                <MarkdownRenderer content={activePracticeModal.question} isDark={isDark} />
-              </div>
-
-              {/* Complexity Analysis info if available */}
-              {(activePracticeModal.timeComplexity || activePracticeModal.spaceComplexity) && (
-                <div style={{ marginTop: 10, display: "flex", gap: 12, fontSize: 11, color: isDark ? "#8292AA" : "#667085" }}>
-                  {activePracticeModal.timeComplexity && (
-                    <span><strong>Target Time Complexity:</strong> {activePracticeModal.timeComplexity}</span>
-                  )}
-                  {activePracticeModal.spaceComplexity && (
-                    <span><strong>Target Space Complexity:</strong> {activePracticeModal.spaceComplexity}</span>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Test Cases Panel if present */}
-            {activePracticeModal.testCases && activePracticeModal.testCases.length > 0 && (
-              <div
-                style={{
-                  padding: "12px 14px",
-                  borderRadius: 8,
-                  backgroundColor: isDark ? "#13243A" : "#FFFFFF",
-                  border: `1px solid ${isDark ? "#243A55" : "#E4E1DA"}`,
-                  marginBottom: 16,
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: isDark ? "#8292AA" : "#667085", textTransform: "uppercase" }}>
-                    Test Cases ({activePracticeModal.testCases.length})
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleRunTestCases}
-                    disabled={isRunningTests}
-                    style={{
-                      padding: "5px 12px",
-                      borderRadius: 6,
-                      backgroundColor: "#3478F6",
-                      color: "#FFFFFF",
-                      border: "none",
-                      fontSize: 11,
-                      fontWeight: 700,
-                      cursor: isRunningTests ? "not-allowed" : "pointer",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 4,
-                    }}
-                  >
-                    <Play size={12} />
-                    <span>{isRunningTests ? "Running..." : "Run Test Cases"}</span>
-                  </button>
-                </div>
-
-                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                  {activePracticeModal.testCases.map((tc, idx) => (
-                    <div
-                      key={idx}
-                      style={{
-                        padding: "8px 10px",
-                        borderRadius: 6,
-                        backgroundColor: isDark ? "#0F1D31" : "#F6F5F1",
-                        fontSize: 12,
-                        fontFamily: "monospace",
-                        color: isDark ? "#F4F7FF" : "#17191C",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                      }}
-                    >
-                      <div>
-                        <span style={{ color: "#3478F6" }}>Input:</span> {tc.input} |{" "}
-                        <span style={{ color: isDark ? "#48D394" : "#059669" }}>Expected:</span> {tc.expectedOutput}
-                      </div>
-
-                      {testResults && testResults[idx] && (
-                        <span style={{ fontSize: 11, color: isDark ? "#48D394" : "#059669", fontWeight: 700 }}>
-                          ✓ Passed
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Code Workspace / Notes Editor */}
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
-                <label style={{ fontSize: 12, fontWeight: 600, color: isDark ? "#F4F7FF" : "#162A43" }}>
-                  {activePracticeModal.type === "Coding" ? "Code Workspace:" : "Your Answer / Solution Steps:"}
-                </label>
-
-                {activePracticeModal.type === "Coding" && (
-                  <div style={{ display: "flex", gap: 6 }}>
-                    {(["python", "java", "cpp", "javascript"] as const).map((lang) => (
-                      <button
-                        key={lang}
-                        type="button"
-                        onClick={() => setCodeLanguage(lang)}
-                        style={{
-                          padding: "3px 8px",
-                          borderRadius: 4,
-                          fontSize: 11,
-                          fontWeight: 600,
-                          cursor: "pointer",
-                          border: `1px solid ${
-                            codeLanguage === lang ? "#3478F6" : isDark ? "#243A55" : "#E4E1DA"
-                          }`,
-                          backgroundColor: codeLanguage === lang ? "#3478F6" : "transparent",
-                          color: codeLanguage === lang ? "#FFFFFF" : isDark ? "#8292AA" : "#667085",
-                        }}
-                      >
-                        {lang === "cpp" ? "C++" : lang}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <textarea
-                rows={activePracticeModal.type === "Coding" ? 7 : 4}
-                value={activePracticeModal.type === "Coding" ? userCode : practiceNotes}
-                onChange={(e) =>
-                  activePracticeModal.type === "Coding" ? setUserCode(e.target.value) : setPracticeNotes(e.target.value)
-                }
-                placeholder={
-                  activePracticeModal.type === "Coding"
-                    ? "Write your implementation or pseudocode here..."
-                    : "Draft your solution steps, approach, complexity analysis, or key points..."
-                }
-                style={{
-                  width: "100%",
-                  padding: "10px 12px",
-                  borderRadius: 8,
-                  backgroundColor: isDark ? "#07111F" : "#FFFFFF",
-                  border: `1px solid ${isDark ? "#2B425E" : "#E4E1DA"}`,
-                  color: isDark ? "#F4F7FF" : "#17191C",
-                  fontSize: 12,
-                  fontFamily: activePracticeModal.type === "Coding" ? "monospace" : "inherit",
-                  outline: "none",
-                  boxSizing: "border-box",
-                }}
-              />
-            </div>
-
-            {/* Hints Accordion */}
-            {activePracticeModal.hints && activePracticeModal.hints.length > 0 && (
-              <div style={{ marginBottom: 16 }}>
-                <button
-                  type="button"
-                  onClick={() => setShowHints(!showHints)}
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    color: "#3478F6",
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: "pointer",
-                    padding: 0,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 4,
-                  }}
-                >
-                  <span>{showHints ? "Hide Hints" : "Show Hint 💡"}</span>
-                </button>
-
-                {showHints && (
-                  <div
-                    style={{
-                      marginTop: 8,
-                      padding: "10px 14px",
-                      borderRadius: 6,
-                      backgroundColor: isDark ? "#13243A" : "#F8F7F4",
-                      border: `1px solid ${isDark ? "#243A55" : "#E4E1DA"}`,
-                    }}
-                  >
-                    <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: isDark ? "#B7C4D8" : "#475467" }}>
-                      {activePracticeModal.hints.map((h, i) => (
-                        <li key={i}>{h}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Action Buttons */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-              <button
-                type="button"
-                onClick={() => handleMarkPracticedInModal(activePracticeModal.id)}
-                style={{
-                  backgroundColor: "#3478F6",
-                  color: "#FFFFFF",
-                  padding: "9px 18px",
-                  borderRadius: 7,
-                  border: "none",
-                  fontSize: 13,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
-              >
-                Mark Practiced & Reveal Solution
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowSolution(!showSolution)}
-                style={{
-                  backgroundColor: isDark ? "#13243A" : "#FFFFFF",
-                  color: isDark ? "#F4F7FF" : "#17191C",
-                  padding: "9px 16px",
-                  borderRadius: 7,
-                  border: `1px solid ${isDark ? "#2B425E" : "#E4E1DA"}`,
-                  fontSize: 13,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
-              >
-                {showSolution ? "Hide Solution" : "View Explanation & Solution"}
-              </button>
-            </div>
-
-            {/* Revealed Explanation & Grading Rubric */}
-            {showSolution && (
-              <div
-                style={{
-                  padding: "16px 18px",
-                  borderRadius: 10,
-                  backgroundColor: isDark ? "#13243A" : "#F6F5F1",
-                  border: `1px solid ${isDark ? "#2B425E" : "#E4E1DA"}`,
-                  animation: "fadeIn 150ms ease",
-                }}
-              >
-                {/* Explanation */}
-                <h4 style={{ fontSize: 13, fontWeight: 700, margin: "0 0 6px", color: "#3478F6", textTransform: "uppercase" }}>
-                  Algorithm / Concept Explanation
-                </h4>
-                <div style={{ fontSize: 13, lineHeight: 1.6, color: isDark ? "#D4DEEB" : "#344054", margin: "0 0 14px" }}>
-                  <MarkdownRenderer content={activePracticeModal.explanation} isDark={isDark} />
-                </div>
-
-                {/* Ideal Solution / Code */}
-                <h4 style={{ fontSize: 13, fontWeight: 700, margin: "0 0 6px", color: isDark ? "#F4F7FF" : "#162A43", textTransform: "uppercase" }}>
-                  Ideal Solution
-                </h4>
-                <div style={{ margin: "0 0 14px" }}>
-                  <MarkdownRenderer
-                    content={activePracticeModal.solution.startsWith("```") ? activePracticeModal.solution : "```\n" + activePracticeModal.solution + "\n```"}
-                    isDark={isDark}
-                  />
-                </div>
-
-                {/* Complexity Analysis */}
-                {(activePracticeModal.timeComplexity || activePracticeModal.spaceComplexity) && (
-                  <div
-                    style={{
-                      padding: "8px 12px",
-                      borderRadius: 6,
-                      backgroundColor: isDark ? "#0F1D31" : "#FFFFFF",
-                      border: `1px solid ${isDark ? "#243A55" : "#E4E1DA"}`,
-                      fontSize: 12,
-                      color: isDark ? "#B7C4D8" : "#475467",
-                      marginBottom: 14,
-                    }}
-                  >
-                    <strong>Complexity Analysis:</strong> Time: {activePracticeModal.timeComplexity || "O(N)"} | Space:{" "}
-                    {activePracticeModal.spaceComplexity || "O(1)"}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+        <PracticeSolverModal
+          question={activePracticeModal}
+          isDark={isDark}
+          onClose={() => setActivePracticeModal(null)}
+          onSolvedSuccess={(id) => handleMarkPracticedInModal(id)}
+          onBrainNoteCaptured={() => setBrainNoteRefresh((c) => c + 1)}
+        />
       )}
     </div>
   );

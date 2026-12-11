@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { requireRecruiterAuth, getRecruiterOrgId } from "@/lib/auth/server";
 import {
   getCandidateById,
   getRoleById,
@@ -12,10 +13,19 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
     const { id } = await params;
     let candidate = await getCandidateById(id);
     if (!candidate) {
       return NextResponse.json({ success: false, error: "Candidate not found" }, { status: 404 });
+    }
+
+    const recruiterOrgId = getRecruiterOrgId(authCheck.auth);
+    const candidateOrgId = (candidate as { organizationId?: string }).organizationId;
+    if (candidateOrgId && recruiterOrgId && candidateOrgId !== recruiterOrgId) {
+      return NextResponse.json({ success: false, error: "Forbidden. Candidate belongs to another organization." }, { status: 403 });
     }
 
     // Auto-generate dossier if missing and role exists
@@ -41,8 +51,8 @@ export async function GET(
       candidate,
       dossier: candidate?.screeningDossier || null
     });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : "Error" }, { status: 500 });
   }
 }
 
@@ -51,7 +61,19 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
     const { id } = await params;
+    const existingCandidate = await getCandidateById(id);
+    if (!existingCandidate) {
+      return NextResponse.json({ success: false, error: "Candidate not found" }, { status: 404 });
+    }
+    const recruiterOrgId = getRecruiterOrgId(authCheck.auth);
+    const candidateOrgId = (existingCandidate as { organizationId?: string }).organizationId;
+    if (candidateOrgId && recruiterOrgId && candidateOrgId !== recruiterOrgId) {
+      return NextResponse.json({ success: false, error: "Forbidden. Candidate belongs to another organization." }, { status: 403 });
+    }
     const body = await req.json();
 
     if (body.action === "recruiter_correction") {
@@ -84,7 +106,7 @@ export async function PATCH(
     }
 
     return NextResponse.json({ success: false, error: "Invalid action" }, { status: 400 });
-  } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ success: false, error: err instanceof Error ? err.message : "Error" }, { status: 500 });
   }
 }

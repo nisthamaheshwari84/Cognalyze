@@ -25,17 +25,115 @@ export interface AtsBoardConfig {
   organizationName: string;
 }
 
+const KNOWN_ATS_SKILLS = [
+  "Python", "TypeScript", "JavaScript", "React", "Next.js", "Node.js", "Go", "Rust", "Java", "C++",
+  "PyTorch", "TensorFlow", "Machine Learning", "Deep Learning", "NLP", "FastAPI", "SQL", "PostgreSQL",
+  "Docker", "Kubernetes", "AWS", "Git", "Linux", "GraphQL", "Redis", "Distributed Systems", "REST APIs",
+];
+
+function extractAtsSkills(text: string): string[] {
+  const lower = text.toLowerCase();
+  const matched = KNOWN_ATS_SKILLS.filter((sk) => {
+    if (sk === "Go") {
+      // Avoid matching everyday English "go" ("go to market", "go-to-market")
+      return /\bgolang\b/i.test(text) || /\bGo\b(?!-to-market|\s+to\s+market|\s+live|\s+beyond)/g.test(text) && /\b(engineer|backend|developer|api|systems|distributed|runtime|kubernetes|docker)\b/i.test(lower);
+    }
+    const esc = sk.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`\\b${esc}\\b`, "i").test(lower);
+  });
+  return matched.slice(0, 6);
+}
+
+function inferAtsCountry(location?: string | null): string {
+  const loc = (location || "").toLowerCase();
+  if (/india|bengaluru|bangalore|hyderabad|mumbai|pune|delhi|noida|gurgaon|gurugram|chennai|kolkata/.test(loc)) {
+    return "India";
+  }
+  if (/singapore/.test(loc)) return "Singapore";
+  if (/germany|berlin|munich/.test(loc)) return "Germany";
+  if (/united kingdom|\buk\b|london/.test(loc)) return "United Kingdom";
+  if (/canada|toronto|vancouver/.test(loc)) return "Canada";
+  if (/united states|\busa\b|san francisco|new york|seattle|austin|boston|california|remote - us/.test(loc)) {
+    return "United States";
+  }
+  if (/worldwide|anywhere|global|remote/.test(loc)) return "Global";
+  return "Global";
+}
+
 export class AtsFeedAdapter extends BaseOpportunitySourceAdapter {
   id = "adapter-ats-feeds";
   name = "Official Employer ATS Connectors (Greenhouse, Lever, Ashby)";
   type: OpportunitySourceType = "ATS";
   description = "Direct ATS board feeds with structured job specs and verified direct application links";
 
-  // Configured public boards for tech organizations
+  // Verified public Employer ATS boards synced across India & global ecosystems (HTTP 200 verified)
   private registeredBoards: AtsBoardConfig[] = [
-    { atsType: "greenhouse", boardToken: "cloudflare", organizationName: "Cloudflare" },
+    // India & Global Greenhouse boards
+    { atsType: "greenhouse", boardToken: "razorpaysoftwareprivatelimited", organizationName: "Razorpay" },
+    { atsType: "greenhouse", boardToken: "groww", organizationName: "Groww" },
     { atsType: "greenhouse", boardToken: "stripe", organizationName: "Stripe" },
-    { atsType: "lever", boardToken: "automattic", organizationName: "Automattic" },
+    { atsType: "greenhouse", boardToken: "databricks", organizationName: "Databricks" },
+    { atsType: "greenhouse", boardToken: "anthropic", organizationName: "Anthropic" },
+    { atsType: "greenhouse", boardToken: "cloudflare", organizationName: "Cloudflare" },
+    { atsType: "greenhouse", boardToken: "mongodb", organizationName: "MongoDB" },
+    { atsType: "greenhouse", boardToken: "datadog", organizationName: "Datadog" },
+    { atsType: "greenhouse", boardToken: "zscaler", organizationName: "Zscaler" },
+    { atsType: "greenhouse", boardToken: "elastic", organizationName: "Elastic" },
+    { atsType: "greenhouse", boardToken: "okta", organizationName: "Okta" },
+    { atsType: "greenhouse", boardToken: "canonical", organizationName: "Canonical" },
+    { atsType: "greenhouse", boardToken: "samsara", organizationName: "Samsara" },
+    { atsType: "greenhouse", boardToken: "brex", organizationName: "Brex" },
+    { atsType: "greenhouse", boardToken: "coinbase", organizationName: "Coinbase" },
+    { atsType: "greenhouse", boardToken: "gitlab", organizationName: "GitLab" },
+    { atsType: "greenhouse", boardToken: "affirm", organizationName: "Affirm" },
+    { atsType: "greenhouse", boardToken: "flexport", organizationName: "Flexport" },
+    { atsType: "greenhouse", boardToken: "robinhood", organizationName: "Robinhood" },
+    { atsType: "greenhouse", boardToken: "airbnb", organizationName: "Airbnb" },
+    { atsType: "greenhouse", boardToken: "fivetran", organizationName: "Fivetran" },
+    { atsType: "greenhouse", boardToken: "reddit", organizationName: "Reddit" },
+    { atsType: "greenhouse", boardToken: "scaleai", organizationName: "Scale AI" },
+    { atsType: "greenhouse", boardToken: "figma", organizationName: "Figma" },
+    { atsType: "greenhouse", boardToken: "lyft", organizationName: "Lyft" },
+    { atsType: "greenhouse", boardToken: "pinterest", organizationName: "Pinterest" },
+    { atsType: "greenhouse", boardToken: "intercom", organizationName: "Intercom" },
+    { atsType: "greenhouse", boardToken: "grafanalabs", organizationName: "Grafana Labs" },
+    { atsType: "greenhouse", boardToken: "asana", organizationName: "Asana" },
+    { atsType: "greenhouse", boardToken: "twilio", organizationName: "Twilio" },
+    { atsType: "greenhouse", boardToken: "instacart", organizationName: "Instacart" },
+    { atsType: "greenhouse", boardToken: "dropbox", organizationName: "Dropbox" },
+    { atsType: "greenhouse", boardToken: "chime", organizationName: "Chime" },
+    { atsType: "greenhouse", boardToken: "duolingo", organizationName: "Duolingo" },
+    { atsType: "greenhouse", boardToken: "mixpanel", organizationName: "Mixpanel" },
+    { atsType: "greenhouse", boardToken: "discord", organizationName: "Discord" },
+    { atsType: "greenhouse", boardToken: "squarespace", organizationName: "Squarespace" },
+    { atsType: "greenhouse", boardToken: "airtable", organizationName: "Airtable" },
+    { atsType: "greenhouse", boardToken: "cockroachlabs", organizationName: "Cockroach Labs" },
+    { atsType: "greenhouse", boardToken: "netlify", organizationName: "Netlify" },
+    // India & Global Lever boards
+    { atsType: "lever", boardToken: "meesho", organizationName: "Meesho" },
+    { atsType: "lever", boardToken: "cred", organizationName: "CRED" },
+    { atsType: "lever", boardToken: "zoox", organizationName: "Zoox" },
+    { atsType: "lever", boardToken: "coupa", organizationName: "Coupa" },
+    { atsType: "lever", boardToken: "wealthfront", organizationName: "Wealthfront" },
+    // AI, Infra & DevTools Ashby boards
+    { atsType: "ashby", boardToken: "openai", organizationName: "OpenAI" },
+    { atsType: "ashby", boardToken: "clickhouse", organizationName: "ClickHouse" },
+    { atsType: "ashby", boardToken: "ramp", organizationName: "Ramp" },
+    { atsType: "ashby", boardToken: "notion", organizationName: "Notion" },
+    { atsType: "ashby", boardToken: "perplexity", organizationName: "Perplexity AI" },
+    { atsType: "ashby", boardToken: "cohere", organizationName: "Cohere" },
+    { atsType: "ashby", boardToken: "elevenlabs", organizationName: "ElevenLabs" },
+    { atsType: "ashby", boardToken: "supabase", organizationName: "Supabase" },
+    { atsType: "ashby", boardToken: "modal", organizationName: "Modal" },
+    { atsType: "ashby", boardToken: "vanta", organizationName: "Vanta" },
+    { atsType: "ashby", boardToken: "render", organizationName: "Render" },
+    { atsType: "ashby", boardToken: "replit", organizationName: "Replit" },
+    { atsType: "ashby", boardToken: "snyk", organizationName: "Snyk" },
+    { atsType: "ashby", boardToken: "linear", organizationName: "Linear" },
+    { atsType: "ashby", boardToken: "posthog", organizationName: "PostHog" },
+    { atsType: "ashby", boardToken: "resend", organizationName: "Resend" },
+    { atsType: "ashby", boardToken: "clerk", organizationName: "Clerk" },
+    { atsType: "ashby", boardToken: "neon", organizationName: "Neon" },
   ];
 
   public registerBoard(config: AtsBoardConfig) {
@@ -65,32 +163,40 @@ export class AtsFeedAdapter extends BaseOpportunitySourceAdapter {
   }
 
   /**
-   * Discovers and fetches active postings from configured boards.
+   * Discovers and fetches active postings from configured boards in bounded concurrent batches.
    */
-  async discover(query?: any): Promise<RawOpportunity[]> {
+  async discover(query?: { limit?: number }): Promise<RawOpportunity[]> {
     const rawList: RawOpportunity[] = [];
     this.lastRunAt = new Date().toISOString();
+    const BATCH_SIZE = 15;
 
-    for (const board of this.registeredBoards) {
-      try {
-        if (board.atsType === "greenhouse") {
-          const items = await this.fetchGreenhouseBoard(board);
-          rawList.push(...items);
-        } else if (board.atsType === "lever") {
-          const items = await this.fetchLeverBoard(board);
-          rawList.push(...items);
-        } else if (board.atsType === "ashby") {
-          const items = await this.fetchAshbyBoard(board);
-          rawList.push(...items);
+    for (let i = 0; i < this.registeredBoards.length; i += BATCH_SIZE) {
+      const batch = this.registeredBoards.slice(i, i + BATCH_SIZE);
+      const settled = await Promise.allSettled(
+        batch.map(async (board) => {
+          if (board.atsType === "greenhouse") return this.fetchGreenhouseBoard(board);
+          if (board.atsType === "lever") return this.fetchLeverBoard(board);
+          return this.fetchAshbyBoard(board);
+        })
+      );
+
+      for (let j = 0; j < settled.length; j++) {
+        const res = settled[j];
+        const board = batch[j];
+        if (res.status === "fulfilled") {
+          rawList.push(...res.value);
+          this.lastSuccessfulRunAt = new Date().toISOString();
+        } else {
+          console.warn(
+            `[AtsFeedAdapter] Failed to fetch board ${board.atsType}:${board.boardToken}:`,
+            res.reason?.message || res.reason
+          );
         }
-        this.lastSuccessfulRunAt = new Date().toISOString();
-      } catch (err: any) {
-        console.warn(`[AtsFeedAdapter] Failed to fetch board ${board.atsType}:${board.boardToken}:`, err.message);
       }
     }
 
     this.lastUpdated = new Date().toISOString();
-    return rawList;
+    return query?.limit ? rawList.slice(0, query.limit) : rawList;
   }
 
   async fetch(opportunityId: string): Promise<RawOpportunity | null> {
@@ -100,11 +206,13 @@ export class AtsFeedAdapter extends BaseOpportunitySourceAdapter {
 
   /**
    * Greenhouse Job Board API Parser
-   * GET https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs?content=true
+   * GET https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs
    */
   public async fetchGreenhouseBoard(config: AtsBoardConfig): Promise<RawOpportunity[]> {
-    const url = `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(config.boardToken)}/jobs?content=true`;
-    const res = await safeFetch(url, { timeoutMs: 5000 });
+    // Only include full content on concise boards to avoid 10MB+ JSON downloads stalling serverless sync
+    const includeContent = config.boardToken === "razorpaysoftwareprivatelimited" || config.boardToken === "figma";
+    const url = `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(config.boardToken)}/jobs${includeContent ? "?content=true" : ""}`;
+    const res = await safeFetch(url, { timeoutMs: 4500 });
     if (!res.ok) {
       throw new Error(`Greenhouse API responded with HTTP ${res.status} for ${config.boardToken}`);
     }
@@ -112,10 +220,22 @@ export class AtsFeedAdapter extends BaseOpportunitySourceAdapter {
     const data = await res.json();
     if (!data || !Array.isArray(data.jobs)) return [];
 
-    return data.jobs.slice(0, 30).map((job: any): RawOpportunity => {
+    // Prioritize internships, early-career, and technical engineering/AI/data roles first
+    const scored = [...data.jobs].sort((a: any, b: any) => {
+      const ta = String(a.title || "").toLowerCase();
+      const tb = String(b.title || "").toLowerCase();
+      const scoreTitle = (t: string) =>
+        (/\b(intern|internship|co-op|new grad|early career)\b/.test(t) ? 3 : 0) +
+        (/\b(engineer|developer|software|backend|frontend|fullstack|ml|ai|data|research|security|systems|cloud|platform|product)\b/.test(t) ? 2 : 0);
+      return scoreTitle(tb) - scoreTitle(ta);
+    });
+
+    return scored.slice(0, 1000).map((job: any): RawOpportunity => {
       const jobId = String(job.id);
       const applyUrl = job.absolute_url ? `${job.absolute_url}#app` : job.absolute_url;
       const locationName = job.location?.name ? String(job.location.name).trim() : null;
+      const desc = typeof job.content === "string" ? stripHtmlTags(job.content).slice(0, 750) : "";
+      const title = String(job.title || "").trim();
 
       return {
         id: `ats-gh-${config.boardToken}-${jobId}`,
@@ -124,20 +244,19 @@ export class AtsFeedAdapter extends BaseOpportunitySourceAdapter {
         sourceUrl: job.absolute_url || url,
         applicationUrl: applyUrl || job.absolute_url || url,
         companyName: config.organizationName,
-        title: String(job.title || "").trim(),
-        description: typeof job.content === "string" ? stripHtmlTags(job.content) : "",
+        title,
+        description: desc,
         location: locationName || undefined,
-        remoteType: inferRemoteType(locationName, job.title),
-        employmentType: inferEmploymentType(job.title),
-        experienceLevel: inferExperienceLevel(job.title),
-        requirements: [],
+        remoteType: inferRemoteType(locationName, title),
+        employmentType: inferEmploymentType(title),
+        experienceLevel: inferExperienceLevel(title),
+        requirements: extractAtsSkills(`${title} ${desc}`),
         postedAt: job.updated_at || new Date().toISOString(),
         deadline: undefined, // Greenhouse does not supply deadlines -> Keep undefined/null
         metadata: {
           atsPlatform: "Greenhouse",
           boardToken: config.boardToken,
           externalJobId: jobId,
-          rawJob: job,
         },
       };
     });
@@ -157,10 +276,21 @@ export class AtsFeedAdapter extends BaseOpportunitySourceAdapter {
     const data = await res.json();
     if (!Array.isArray(data)) return [];
 
-    return data.map((job: any): RawOpportunity => {
+    const scored = [...data].sort((a: any, b: any) => {
+      const ta = String(a.text || "").toLowerCase();
+      const tb = String(b.text || "").toLowerCase();
+      const scoreTitle = (t: string) =>
+        (/\b(intern|internship|co-op|new grad|early career)\b/.test(t) ? 3 : 0) +
+        (/\b(engineer|developer|software|backend|frontend|fullstack|ml|ai|data|research|security|systems|cloud|platform|product)\b/.test(t) ? 2 : 0);
+      return scoreTitle(tb) - scoreTitle(ta);
+    });
+
+    return scored.slice(0, 500).map((job: any): RawOpportunity => {
       const jobId = String(job.id);
       const locationName = job.categories?.location ? String(job.categories.location).trim() : null;
       const commitment = job.categories?.commitment ? String(job.categories.commitment).toLowerCase() : "";
+      const desc = (job.descriptionPlain || (typeof job.description === "string" ? stripHtmlTags(job.description) : "")).slice(0, 750);
+      const title = String(job.text || "").trim();
 
       return {
         id: `ats-lever-${config.boardToken}-${jobId}`,
@@ -169,20 +299,19 @@ export class AtsFeedAdapter extends BaseOpportunitySourceAdapter {
         sourceUrl: job.hostedUrl || url,
         applicationUrl: job.applyUrl || job.hostedUrl || url,
         companyName: config.organizationName,
-        title: String(job.text || "").trim(),
-        description: job.descriptionPlain || (typeof job.description === "string" ? stripHtmlTags(job.description) : ""),
+        title,
+        description: desc,
         location: locationName || undefined,
-        remoteType: inferRemoteType(locationName, job.text),
+        remoteType: inferRemoteType(locationName, title),
         employmentType: commitment.includes("intern") ? "internship" : "full_time",
-        experienceLevel: inferExperienceLevel(job.text),
-        requirements: [],
+        experienceLevel: inferExperienceLevel(title),
+        requirements: extractAtsSkills(`${title} ${desc}`),
         postedAt: job.createdAt ? new Date(job.createdAt).toISOString() : new Date().toISOString(),
         deadline: undefined, // Lever does not declare explicit deadlines -> Keep undefined/null
         metadata: {
           atsPlatform: "Lever",
           boardToken: config.boardToken,
           externalJobId: jobId,
-          rawJob: job,
         },
       };
     });
@@ -190,15 +319,13 @@ export class AtsFeedAdapter extends BaseOpportunitySourceAdapter {
 
   /**
    * Ashby Public Job Board API Parser
-   * POST https://api.ashbyhq.com/posting-api/job-board/{organization_name}
+   * GET https://api.ashbyhq.com/posting-api/job-board/{organization_name}
    */
   public async fetchAshbyBoard(config: AtsBoardConfig): Promise<RawOpportunity[]> {
     const url = `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(config.boardToken)}`;
     const res = await safeFetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
-      timeoutMs: 5000,
+      method: "GET",
+      timeoutMs: 4500,
     });
     if (!res.ok) {
       throw new Error(`Ashby API responded with HTTP ${res.status} for ${config.boardToken}`);
@@ -207,9 +334,20 @@ export class AtsFeedAdapter extends BaseOpportunitySourceAdapter {
     const data = await res.json();
     if (!data || !Array.isArray(data.jobs)) return [];
 
-    return data.jobs.map((job: any): RawOpportunity => {
+    const scored = [...data.jobs].sort((a: any, b: any) => {
+      const ta = String(a.title || "").toLowerCase();
+      const tb = String(b.title || "").toLowerCase();
+      const scoreTitle = (t: string) =>
+        (/\b(intern|internship|co-op|new grad|early career)\b/.test(t) ? 3 : 0) +
+        (/\b(engineer|developer|software|backend|frontend|fullstack|ml|ai|data|research|security|systems|cloud|platform|product)\b/.test(t) ? 2 : 0);
+      return scoreTitle(tb) - scoreTitle(ta);
+    });
+
+    return scored.slice(0, 1000).map((job: any): RawOpportunity => {
       const jobId = String(job.id);
       const locationName = job.location ? String(job.location).trim() : null;
+      const desc = typeof job.descriptionHtml === "string" ? stripHtmlTags(job.descriptionHtml).slice(0, 750) : "";
+      const title = String(job.title || "").trim();
 
       return {
         id: `ats-ashby-${config.boardToken}-${jobId}`,
@@ -218,20 +356,19 @@ export class AtsFeedAdapter extends BaseOpportunitySourceAdapter {
         sourceUrl: job.jobUrl || url,
         applicationUrl: job.jobUrl || url,
         companyName: config.organizationName,
-        title: String(job.title || "").trim(),
-        description: typeof job.descriptionHtml === "string" ? stripHtmlTags(job.descriptionHtml) : "",
+        title,
+        description: desc,
         location: locationName || undefined,
-        remoteType: job.isRemote ? "remote" : inferRemoteType(locationName, job.title),
+        remoteType: job.isRemote ? "remote" : inferRemoteType(locationName, title),
         employmentType: job.employmentType === "Internship" ? "internship" : "full_time",
-        experienceLevel: inferExperienceLevel(job.title),
-        requirements: [],
+        experienceLevel: inferExperienceLevel(title),
+        requirements: extractAtsSkills(`${title} ${desc}`),
         postedAt: job.publishedAt || new Date().toISOString(),
         deadline: undefined, // Ashby does not declare explicit deadline -> Keep undefined/null
         metadata: {
           atsPlatform: "Ashby",
           boardToken: config.boardToken,
           externalJobId: jobId,
-          rawJob: job,
         },
       };
     });
@@ -242,7 +379,7 @@ export class AtsFeedAdapter extends BaseOpportunitySourceAdapter {
    * Preserves nulls for all unprovided fields.
    */
   normalize(raw: RawOpportunity): CanonicalOpportunity {
-    const isIntern = raw.title.toLowerCase().includes("intern") || raw.employmentType === "internship";
+    const isIntern = /\b(intern|internship|co-op|coop)\b/i.test(raw.title) || raw.employmentType === "internship";
 
     return {
       id: raw.id,
@@ -266,7 +403,7 @@ export class AtsFeedAdapter extends BaseOpportunitySourceAdapter {
       rawDescription: raw.description,
 
       location: raw.location || "Flexible / Remote",
-      country: "Global",
+      country: inferAtsCountry(raw.location),
       city: raw.location ? raw.location.split(",")[0].trim() : "Unspecified",
 
       remoteType: (raw.remoteType as RemoteType) || "hybrid",
@@ -338,10 +475,10 @@ function inferRemoteType(location?: string | null, title?: string): RemoteType {
 
 function inferEmploymentType(title: string): EmploymentType {
   const t = title.toLowerCase();
-  if (t.includes("intern") || t.includes("trainee") || t.includes("co-op")) {
+  if (/\b(intern|internship|trainee|co-op|coop)\b/.test(t)) {
     return "internship";
   }
-  if (t.includes("fellow")) {
+  if (/\bfellow\b/.test(t)) {
     return "fellowship";
   }
   return "full_time";
@@ -349,9 +486,9 @@ function inferEmploymentType(title: string): EmploymentType {
 
 function inferExperienceLevel(title: string): ExperienceLevel {
   const t = title.toLowerCase();
-  if (t.includes("intern") || t.includes("trainee")) return "intern";
-  if (t.includes("senior") || t.includes("lead") || t.includes("principal")) return "senior";
-  if (t.includes("mid") || t.includes("ii") || t.includes("level 2")) return "mid_level";
+  if (/\b(intern|internship|trainee|co-op)\b/.test(t)) return "intern";
+  if (/\b(senior|sr\.?|lead|principal|staff|director|manager|head|vp)\b/.test(t)) return "senior";
+  if (/\b(mid|ii|iii|level 2)\b/.test(t)) return "mid_level";
   return "entry_level";
 }
 

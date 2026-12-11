@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedContext } from "@/lib/auth/server";
+import { resolveOpportunityStudentId } from "@/lib/opportunities/request-auth";
 import { studentApplicationService } from "@/lib/opportunities/student-application-service";
 import { opportunityService } from "@/lib/opportunities/opportunity-service";
 
@@ -10,17 +10,13 @@ import { opportunityService } from "@/lib/opportunities/opportunity-service";
  */
 export async function GET(request: NextRequest) {
   try {
-    const auth = await getAuthenticatedContext(request);
-    const { searchParams } = new URL(request.url);
-    const userId = auth?.user?.id || (searchParams.get("candidateId") === "student-demo" ? "student-demo" : null);
+    const { userId } = await resolveOpportunityStudentId(request);
 
     if (!userId) {
-      return NextResponse.json({
-        success: true,
-        savedOpportunities: [],
-        savedIds: [],
-        count: 0,
-      });
+      return NextResponse.json(
+        { success: false, error: "Unauthorized. Authentication is required to view saved opportunities." },
+        { status: 401 }
+      );
     }
 
     const savedIds = await studentApplicationService.getSavedOpportunityIds(userId);
@@ -49,11 +45,8 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const auth = await getAuthenticatedContext(request);
     const body = await request.json().catch(() => ({}));
-    const { searchParams } = new URL(request.url);
-
-    const userId = auth?.user?.id || (body.candidateId === "student-demo" || searchParams.get("candidateId") === "student-demo" ? "student-demo" : null);
+    const { userId } = await resolveOpportunityStudentId(request);
 
     if (!userId) {
       return NextResponse.json(
@@ -108,11 +101,9 @@ export async function POST(request: NextRequest) {
  */
 export async function DELETE(request: NextRequest) {
   try {
-    const auth = await getAuthenticatedContext(request);
     const body = await request.json().catch(() => ({}));
     const { searchParams } = new URL(request.url);
-
-    const userId = auth?.user?.id || (body.candidateId === "student-demo" || searchParams.get("candidateId") === "student-demo" ? "student-demo" : null);
+    const { userId } = await resolveOpportunityStudentId(request);
 
     if (!userId) {
       return NextResponse.json(

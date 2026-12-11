@@ -3,11 +3,47 @@ import path from "path";
 import crypto from "crypto";
 import { supabaseAdmin, isSupabaseAvailable } from "@/lib/supabase";
 
+export type CanonicalTrackerStage =
+  | "Saved"
+  | "Interested"
+  | "Preparing"
+  | "Applied"
+  | "Assessment"
+  | "Interview"
+  | "Selected"
+  | "Rejected"
+  | "Withdrawn"
+  | "Drafting"
+  | "Interviewing"
+  | "Offer";
+
+export function normalizeTrackerStage(raw?: string | null): CanonicalTrackerStage {
+  const s = (raw || "").trim();
+  const map: Record<string, CanonicalTrackerStage> = {
+    saved: "Saved",
+    bookmarked: "Saved",
+    interested: "Interested",
+    considering: "Interested",
+    preparing: "Preparing",
+    drafting: "Preparing",
+    applied: "Applied",
+    assessment: "Assessment",
+    interview: "Interview",
+    interviewing: "Interview",
+    selected: "Selected",
+    offer: "Selected",
+    accepted: "Selected",
+    rejected: "Rejected",
+    withdrawn: "Withdrawn",
+  };
+  return map[s.toLowerCase()] || "Saved";
+}
+
 export interface StudentApplicationRecord {
   id: string;
   userId: string;
   opportunityId: string;
-  stage: "Saved" | "Drafting" | "Applied" | "Interviewing" | "Offer" | "Rejected";
+  stage: CanonicalTrackerStage;
   appliedAt?: string | null;
   deadline?: string | null;
   organizationName: string;
@@ -47,10 +83,18 @@ export interface AgentTraceRecord {
   createdAt: string;
 }
 
-const APPS_FILE = path.join(process.cwd(), "data", "student-opportunity-applications.json");
-const ACTIONS_FILE = path.join(process.cwd(), "data", "student-opportunity-actions.json");
-const TRACES_FILE = path.join(process.cwd(), "data", "opportunity-agent-traces.json");
-const SAVED_FILE = path.join(process.cwd(), "data", "saved-opportunities.json");
+function resolveDataDir(): string {
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    return "/tmp/cognalyze-opportunities";
+  }
+  return path.join(process.cwd(), "data");
+}
+
+const DATA_DIR = resolveDataDir();
+const APPS_FILE = path.join(DATA_DIR, "student-opportunity-applications.json");
+const ACTIONS_FILE = path.join(DATA_DIR, "student-opportunity-actions.json");
+const TRACES_FILE = path.join(DATA_DIR, "opportunity-agent-traces.json");
+const SAVED_FILE = path.join(DATA_DIR, "saved-opportunities.json");
 
 function readJsonFile<T>(filePath: string, fallback: T): T {
   try {
@@ -70,7 +114,9 @@ function writeJsonFile<T>(filePath: string, data: T): void {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
-    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf-8");
+    const tmpPath = `${filePath}.${crypto.randomUUID()}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), "utf-8");
+    fs.renameSync(tmpPath, filePath);
   } catch (err) {
     console.error(`[student-application-service] Failed writing ${filePath}:`, err);
   }
@@ -178,7 +224,7 @@ export class StudentOpportunityApplicationService {
     userId: string,
     payload: {
       opportunityId: string;
-      stage?: "Saved" | "Drafting" | "Applied" | "Interviewing" | "Offer" | "Rejected";
+      stage?: CanonicalTrackerStage | string;
       organizationName: string;
       positionTitle: string;
       applyUrl: string;
@@ -195,13 +241,14 @@ export class StudentOpportunityApplicationService {
     const existing = await this.getApplicationByOpportunityId(userId, payload.opportunityId);
     const now = new Date().toISOString();
     const id = existing ? existing.id : crypto.randomUUID();
+    const resolvedStage = payload.stage ? normalizeTrackerStage(payload.stage) : existing?.stage || "Saved";
 
     const record: StudentApplicationRecord = {
       id,
       userId,
       opportunityId: payload.opportunityId,
-      stage: payload.stage || existing?.stage || "Saved",
-      appliedAt: payload.appliedAt ?? existing?.appliedAt ?? (payload.stage === "Applied" ? now : null),
+      stage: resolvedStage,
+      appliedAt: payload.appliedAt ?? existing?.appliedAt ?? (resolvedStage === "Applied" ? now : null),
       deadline: payload.deadline ?? existing?.deadline ?? null,
       organizationName: payload.organizationName,
       positionTitle: payload.positionTitle,
@@ -270,16 +317,17 @@ export class StudentOpportunityApplicationService {
   public async updateStage(
     userId: string,
     applicationId: string,
-    newStage: "Saved" | "Drafting" | "Applied" | "Interviewing" | "Offer" | "Rejected",
+    newStage: CanonicalTrackerStage | string,
     notes?: string,
     followUpDate?: string | null
   ): Promise<StudentApplicationRecord | null> {
     const existing = await this.getApplicationById(userId, applicationId);
     if (!existing) return null;
 
+    const normalized = normalizeTrackerStage(newStage);
     const now = new Date().toISOString();
-    existing.stage = newStage;
-    if (newStage === "Applied" && !existing.appliedAt) {
+    existing.stage = normalized;
+    if (normalized === "Applied" && !existing.appliedAt) {
       existing.appliedAt = now;
     }
     if (notes !== undefined) existing.notes = notes;

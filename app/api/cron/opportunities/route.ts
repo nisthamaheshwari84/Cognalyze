@@ -1,25 +1,41 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { opportunityService } from "@/lib/opportunities/opportunity-service";
 import { OpportunitySourceRegistry } from "@/lib/opportunities/adapters/registry";
 import { OpportunitySyncLeaseManager } from "@/lib/opportunities/concurrency/sync-lease";
+
+function isAuthorizedCronToken(authHeader: string | null): boolean {
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return false;
+  const presented = authHeader.slice(7).trim();
+  const candidates = [process.env.OPPORTUNITY_CRON_SECRET, process.env.CRON_SECRET].filter(
+    (v): v is string => Boolean(v && v.length >= 8)
+  );
+  for (const secret of candidates) {
+    const a = Buffer.from(presented);
+    const b = Buffer.from(secret);
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /**
  * GET /api/cron/opportunities
  * POST /api/cron/opportunities
  * 
  * Protected scheduled refresh endpoint.
- * Requires: Authorization: Bearer ${OPPORTUNITY_CRON_SECRET}
+ * Requires: Authorization: Bearer ${OPPORTUNITY_CRON_SECRET} (or ${CRON_SECRET})
  * Strictly executes configured, permitted sources only.
  * Runs discovery, link verification, deduplication, freshness lifecycle, and disk/DB persistence.
- * Implements 3-source bounded batching and PostgreSQL distributed lease locking.
+ * Implements bounded execution budget and PostgreSQL distributed lease locking.
  */
 async function handleCron(req: NextRequest) {
   const authHeader = req.headers.get("authorization");
-  const cronSecret = process.env.OPPORTUNITY_CRON_SECRET;
 
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  if (!isAuthorizedCronToken(authHeader)) {
     return NextResponse.json(
-      { success: false, error: "Unauthorized. Valid Authorization Bearer token matching OPPORTUNITY_CRON_SECRET is required." },
+      { success: false, error: "Unauthorized. Valid Authorization Bearer token matching OPPORTUNITY_CRON_SECRET or CRON_SECRET is required." },
       { status: 401 }
     );
   }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedContext } from "@/lib/auth/server";
+import { resolveOpportunityStudentId } from "@/lib/opportunities/request-auth";
 import { studentApplicationService } from "@/lib/opportunities/student-application-service";
 import { opportunityService } from "@/lib/opportunities/opportunity-service";
 
@@ -11,10 +11,8 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await getAuthenticatedContext(request);
+    const { userId } = await resolveOpportunityStudentId(request);
     const { id } = await context.params;
-    const { searchParams } = new URL(request.url);
-    const userId = auth?.user?.id || (searchParams.get("candidateId") === "student-demo" ? "student-demo" : null);
 
     if (!userId) {
       return NextResponse.json(
@@ -57,11 +55,9 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await getAuthenticatedContext(request);
     const { id } = await context.params;
     const body = await request.json().catch(() => ({}));
-    const { searchParams } = new URL(request.url);
-    const userId = auth?.user?.id || (body.candidateId === "student-demo" || searchParams.get("candidateId") === "student-demo" ? "student-demo" : null);
+    const { userId } = await resolveOpportunityStudentId(request);
 
     if (!userId) {
       return NextResponse.json(
@@ -106,10 +102,8 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await getAuthenticatedContext(request);
     const { id } = await context.params;
-    const { searchParams } = new URL(request.url);
-    const userId = auth?.user?.id || (searchParams.get("candidateId") === "student-demo" ? "student-demo" : null);
+    const { userId } = await resolveOpportunityStudentId(request);
 
     if (!userId) {
       return NextResponse.json(

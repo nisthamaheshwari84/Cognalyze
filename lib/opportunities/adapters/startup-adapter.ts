@@ -8,6 +8,7 @@
 
 import { BaseOpportunitySourceAdapter } from "./base-adapter";
 import { RawOpportunity, CanonicalOpportunity, OpportunitySourceType } from "../types";
+import { isTestRuntime } from "@/lib/env";
 
 export class StartupAdapter extends BaseOpportunitySourceAdapter {
   id = "adapter-startup-hiring";
@@ -79,6 +80,7 @@ export class StartupAdapter extends BaseOpportunitySourceAdapter {
 
   async discover(query?: any): Promise<RawOpportunity[]> {
     this.lastUpdated = new Date().toISOString();
+    if (!isTestRuntime()) return [];
     return this.seedStartupListings;
   }
 

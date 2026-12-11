@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { opportunityService, OpportunityFeedFilterOptions } from "@/lib/opportunities/opportunity-service";
 import { CanonicalOpportunity, RecommendationTier, RemoteType } from "@/lib/opportunities/types";
-import { getAuthenticatedContext } from "@/lib/auth/server";
+import { resolveOpportunityStudentId } from "@/lib/opportunities/request-auth";
 
 /**
  * GET /api/opportunities
@@ -11,10 +11,8 @@ import { getAuthenticatedContext } from "@/lib/auth/server";
  */
 export async function GET(request: NextRequest) {
   try {
-    const auth = await getAuthenticatedContext(request);
+    const { userId: studentId, isAuthenticated } = await resolveOpportunityStudentId(request);
     const { searchParams } = new URL(request.url);
-
-    const studentId = auth?.user?.id || (searchParams.get("studentId") === "student-demo" ? "student-demo" : null);
     const q = searchParams.get("q") || searchParams.get("searchQuery") || undefined;
     const category = searchParams.get("category") || searchParams.get("roleCategory") || undefined;
     const workMode = searchParams.get("workMode") || searchParams.get("remoteType");
@@ -28,8 +26,8 @@ export async function GET(request: NextRequest) {
 
     // Pagination
     const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
-    const pageSizeParam = searchParams.get("pageSize") || searchParams.get("limit") || "24";
-    const pageSize = pageSizeParam === "all" ? 9999 : Math.min(100, Math.max(1, parseInt(pageSizeParam, 10)));
+    const pageSizeParam = searchParams.get("pageSize") || searchParams.get("limit") || "48";
+    const pageSize = pageSizeParam === "all" ? 9999 : Math.min(250, Math.max(1, parseInt(pageSizeParam, 10)));
 
     const filters: OpportunityFeedFilterOptions = {
       searchQuery: q,
@@ -43,6 +41,22 @@ export async function GET(request: NextRequest) {
       verifiedOnly,
     };
 
+    const computeCategoryCounts = (list: CanonicalOpportunity[]) => ({
+      all: list.length,
+      internships: list.filter((o) => o.opportunityType === "INTERNSHIP" || o.employmentType === "internship").length,
+      jobs: list.filter((o) => o.opportunityType === "FULL_TIME" || o.opportunityType === "JOB" || o.employmentType === "full_time").length,
+      hackathons: list.filter((o) => o.opportunityType === "HACKATHON" || o.opportunityType === "COMPETITION" || o.opportunityType === "CHALLENGE").length,
+      opensource: list.filter((o) =>
+        o.sourceType === "OPEN_SOURCE" ||
+        o.opportunityType === "FELLOWSHIP" ||
+        o.opportunityType === "RESEARCH" ||
+        o.opportunityType === "SCHOLARSHIP" ||
+        o.opportunityType === "EVENT" ||
+        (o.tags || []).some((t) => /open source|gsoc|fellowship|scholarship/i.test(t))
+      ).length,
+      deadlines: list.filter((o) => Boolean(o.deadline)).length,
+    });
+
     // If authenticated or studentId provided: Personalized Feed
     if (studentId) {
       const feed = await opportunityService.getPersonalizedFeed(studentId, {
@@ -50,15 +64,28 @@ export async function GET(request: NextRequest) {
         forceRefresh,
       });
 
+      const activeCatalog = opportunityService.getActiveOpportunities();
       const total = feed.allPersonalizedMatches.length;
       const totalPages = Math.ceil(total / pageSize);
       const startIndex = (page - 1) * pageSize;
       const paginatedMatches = feed.allPersonalizedMatches.slice(startIndex, startIndex + pageSize);
+      const bucketCap = Math.min(pageSize, 12);
+      const compactCategorized = {
+        applyNow: feed.categorized.applyNow.slice(0, bucketCap),
+        buildEvidence: feed.categorized.buildEvidence.slice(0, bucketCap),
+        explore: feed.categorized.explore.slice(0, bucketCap),
+        verify: feed.categorized.verify.slice(0, bucketCap),
+        lowPriority: feed.categorized.lowPriority.slice(0, bucketCap),
+        notEligible: feed.categorized.notEligible.slice(0, bucketCap),
+      };
 
       return NextResponse.json({
         success: true,
+        personalized: true,
+        isAuthenticated,
         summary: feed.summary,
-        categorized: feed.categorized,
+        categoryCounts: computeCategoryCounts(activeCatalog),
+        categorized: compactCategorized,
         allMatches: paginatedMatches,
         pagination: {
           total,
@@ -74,9 +101,10 @@ export async function GET(request: NextRequest) {
 
     // Guest / Unauthenticated Browsing over canonical catalog
     const allOpps = await opportunityService.ensureIngested(forceRefresh);
+    const categoryCounts = computeCategoryCounts(allOpps);
 
     // Apply filters directly to canonical opportunities
-    let filteredOpps = allOpps.filter((opp) => {
+    const filteredOpps = allOpps.filter((opp) => {
       // 1. Text search
       if (q && q.trim().length > 0) {
         const query = q.toLowerCase();
@@ -88,9 +116,30 @@ export async function GET(request: NextRequest) {
       if (category && category !== "all") {
         const target = category.toLowerCase();
         const oppType = (opp.opportunityType || "").toLowerCase();
+        const srcType = (opp.sourceType || "").toLowerCase();
         const roleCat = (opp.roleDNA?.roleCategory || "").toLowerCase();
         const classif = (opp.classification || "").toLowerCase();
-        const matchesCat = oppType.includes(target) || roleCat.includes(target) || classif.includes(target);
+        const tagsStr = (opp.tags || []).join(" ").toLowerCase();
+        let matchesCat = oppType.includes(target) || roleCat.includes(target) || classif.includes(target) || srcType.includes(target);
+        if (target === "jobs" || target === "fulltime" || target === "job") {
+          matchesCat = oppType === "full_time" || oppType === "job" || opp.employmentType === "full_time";
+        } else if (target === "internship" || target === "internships") {
+          matchesCat = oppType === "internship" || opp.employmentType === "internship";
+        } else if (target === "hackathons" || target === "hackathon") {
+          matchesCat = oppType === "hackathon" || oppType === "competition" || oppType === "challenge";
+        } else if (target === "opensource" || target === "open_source" || target === "programs") {
+          matchesCat =
+            srcType === "open_source" ||
+            oppType === "fellowship" ||
+            oppType === "research" ||
+            oppType === "scholarship" ||
+            oppType === "program" ||
+            oppType === "event" ||
+            tagsStr.includes("open source") ||
+            tagsStr.includes("gsoc");
+        } else if (target === "deadlines") {
+          matchesCat = Boolean(opp.deadline);
+        }
         if (!matchesCat) return false;
       }
 
@@ -105,12 +154,12 @@ export async function GET(request: NextRequest) {
       }
 
       // 4. Remote type
-      if (remoteType && remoteType !== ("all" as any)) {
+      if (remoteType && (remoteType as string) !== "all") {
         if (opp.remoteType !== remoteType) return false;
       }
 
       // 5. Company type
-      if (companyType && companyType !== ("all" as any)) {
+      if (companyType && (companyType as string) !== "all") {
         if (opp.companyType !== companyType) return false;
       }
 
@@ -179,9 +228,11 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      personalized: false,
+      isAuthenticated: false,
       summary: {
         totalResearched: allOpps.length,
-        activeCount: allOpps.filter((o) => o.status === "ACTIVE").length,
+        activeCount: allOpps.length,
         uniqueAfterDeduplication: allOpps.length,
         personalizedCount: total,
         applyNowCount: 0,
@@ -194,8 +245,10 @@ export async function GET(request: NextRequest) {
           return diff > 0 && diff <= 7 * 86400000;
         }).length,
         sourcesActive: opportunityService.getSourceHealth().filter((s) => s.status === "ACTIVE").length,
+        feedsConnected: new Set(allOpps.map((o) => o.source).filter(Boolean)).size,
         lastResearchedAt: new Date().toISOString(),
       },
+      categoryCounts,
       categorized: {
         applyNow: [],
         buildEvidence: [],
@@ -215,12 +268,12 @@ export async function GET(request: NextRequest) {
       preferences: null,
       studentContext: null,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[GET /api/opportunities] Error:", error);
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to retrieve opportunities",
+        error: error instanceof Error ? error.message : "Failed to retrieve opportunities",
       },
       { status: 500 }
     );

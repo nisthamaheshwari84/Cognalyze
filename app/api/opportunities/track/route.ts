@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { opportunityService } from "@/lib/opportunities/opportunity-service";
+import { studentApplicationService, normalizeTrackerStage } from "@/lib/opportunities/student-application-service";
 import { ApplicationStage } from "@/lib/opportunities/types";
-import { getAuthenticatedContext } from "@/lib/auth/server";
+import { resolveOpportunityStudentId } from "@/lib/opportunities/request-auth";
 
 /**
  * GET /api/opportunities/track
@@ -9,25 +10,26 @@ import { getAuthenticatedContext } from "@/lib/auth/server";
  */
 export async function GET(request: NextRequest) {
   try {
-    const auth = await getAuthenticatedContext(request);
-    const { searchParams } = new URL(request.url);
-    const isDemo = process.env.NODE_ENV !== "production" && (searchParams.get("studentId") === "student-demo" || request.headers.get("x-cognalyze-demo") === "true");
+    const { userId: effectiveStudentId } = await resolveOpportunityStudentId(request);
 
-    if (!auth && !isDemo) {
-      return NextResponse.json({
-        success: true,
-        applications: [],
-        saved: [],
-      });
+    if (!effectiveStudentId) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized. Authentication is required." },
+        { status: 401 }
+      );
     }
 
-    const effectiveStudentId = auth ? auth.user.id : "student-demo";
-    const applications = opportunityService.getStudentApplications(effectiveStudentId);
+    const persistentApps = await studentApplicationService.getApplications(effectiveStudentId);
+    const inMemApps = opportunityService.getStudentApplications(effectiveStudentId);
     const savedMatches = await opportunityService.getSavedOpportunities(effectiveStudentId);
 
     return NextResponse.json({
       success: true,
-      applications,
+      applications: persistentApps.length > 0 ? persistentApps : inMemApps.map((a) => ({
+        ...a.record,
+        userId: a.record.candidateId,
+        opportunity: a.opportunity || null,
+      })),
       saved: savedMatches,
     });
   } catch (error: any) {
@@ -46,19 +48,17 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   try {
-    const auth = await getAuthenticatedContext(request);
     const body = await request.json().catch(() => ({}));
-    const isDemo = process.env.NODE_ENV !== "production" && (body.studentId === "student-demo" || request.headers.get("x-cognalyze-demo") === "true");
+    const { userId: effectiveStudentId } = await resolveOpportunityStudentId(request);
 
-    if (!auth && !isDemo) {
+    if (!effectiveStudentId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized. Tracking opportunities requires authentication." },
         { status: 401 }
       );
     }
 
-    const effectiveStudentId = auth ? auth.user.id : "student-demo";
-    const { opportunityId, action, stage, notes, outcomeReason, feedbackNotes } = body;
+    const { opportunityId, action, stage, notes, outcomeReason, feedbackNotes, followUpDate, resumeVersion } = body;
 
     if (!opportunityId) {
       return NextResponse.json(
@@ -69,29 +69,44 @@ export async function POST(request: NextRequest) {
 
     // Action: Save / Unsave
     if (action === "save") {
-      const isSaved = opportunityService.saveOpportunity(effectiveStudentId, opportunityId);
+      await studentApplicationService.saveOpportunity(effectiveStudentId, opportunityId);
+      opportunityService.saveOpportunity(effectiveStudentId, opportunityId);
       return NextResponse.json({ success: true, isSaved: true, message: "Opportunity saved to watchlist" });
     }
 
     if (action === "unsave") {
-      const isSaved = !opportunityService.unsaveOpportunity(effectiveStudentId, opportunityId);
+      await studentApplicationService.unsaveOpportunity(effectiveStudentId, opportunityId);
+      opportunityService.unsaveOpportunity(effectiveStudentId, opportunityId);
       return NextResponse.json({ success: true, isSaved: false, message: "Opportunity removed from saved" });
     }
 
-    // Action: Stage update (Applied, Interview, Offer, Rejected, etc.)
+    // Action: Remove from tracker
+    if (action === "remove" || action === "delete") {
+      const existingApp = await studentApplicationService.getApplicationByOpportunityId(effectiveStudentId, opportunityId);
+      if (existingApp) {
+        await studentApplicationService.deleteApplication(effectiveStudentId, existingApp.id);
+      }
+      return NextResponse.json({ success: true, removed: true, message: "Removed from application tracker" });
+    }
+
+    // Action: Canonical 9-Stage Update
     const validStages: ApplicationStage[] = [
       "Saved",
+      "Interested",
+      "Preparing",
       "Considering",
       "Applied",
       "Assessment",
       "Interview",
       "Offer",
+      "Selected",
       "Accepted",
       "Rejected",
       "Withdrawn",
     ];
 
-    const targetStage: ApplicationStage = validStages.includes(stage) ? stage : "Applied";
+    const normalizedStage = normalizeTrackerStage(stage);
+    const targetStage: ApplicationStage = validStages.includes(stage) ? stage : (normalizedStage as ApplicationStage);
 
     const updatedRecord = opportunityService.trackApplicationStage({
       studentId: effectiveStudentId,
@@ -102,10 +117,26 @@ export async function POST(request: NextRequest) {
       feedbackNotes,
     });
 
+    const oppMatch = await opportunityService.getOpportunityById(opportunityId, effectiveStudentId);
+    const opp = oppMatch?.opportunity;
+    const persisted = await studentApplicationService.upsertApplication(effectiveStudentId, {
+      opportunityId,
+      stage: normalizedStage,
+      organizationName: body.organizationName || opp?.companyName || opp?.organizer || "Organization",
+      positionTitle: body.positionTitle || opp?.title || "Position",
+      applyUrl: body.applyUrl || opp?.applicationUrl || opp?.sourceUrl || "https://cognalyze-gules.vercel.app/opportunities",
+      deadline: opp?.deadline || null,
+      notes,
+      followUpDate,
+      resumeVersion,
+    });
+
     return NextResponse.json({
       success: true,
       record: updatedRecord,
-      message: `Application stage updated to ${targetStage}`,
+      application: persisted,
+      stage: normalizedStage,
+      message: `Application stage updated to ${normalizedStage}`,
     });
   } catch (error: any) {
     console.error("[POST /api/opportunities/track] Error:", error);

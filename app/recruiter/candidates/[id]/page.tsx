@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import AppNav from "@/components/AppNav";
+import CandidateResumeIntelligencePanel from "@/components/recruiter/CandidateResumeIntelligencePanel";
 import { MultiSourceCandidateProfile } from "@/lib/recruiter-store";
 import { RoleDNA } from "@/lib/ai/role-dna";
 import { CandidateScreeningDossier, RequirementAssessmentItem } from "@/lib/screening/candidate-screening-engine";
@@ -1117,6 +1118,7 @@ export default function CandidateEvidencePassportPage() {
         </section>
       </div>
     )}
+      {candidateId && <CandidateResumeIntelligencePanel candidateId={candidateId} />}
       </main>
 
       {/* ══════════════════════════════════════════════════════════ */}

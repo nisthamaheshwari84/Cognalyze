@@ -243,11 +243,14 @@ export type RecommendationTier =
 
 export type ApplicationStage =
   | "Saved"
+  | "Interested"
+  | "Preparing"
   | "Considering"
   | "Applied"
   | "Assessment"
   | "Interview"
   | "Offer"
+  | "Selected"
   | "Accepted"
   | "Rejected"
   | "Withdrawn";
@@ -542,6 +545,22 @@ export interface CandidateOpportunityMatch {
   priority: "HIGH" | "MEDIUM" | "LOW";
 
   internalScore: number; // Internal ranking heuristic only; never shown as hiring probability
+  matchPercentage?: number; // Transparent deterministic match % computed strictly from criteria weights
+  eligibilityLabel?: "Eligible" | "Potentially Eligible" | "Not Eligible" | "Insufficient Information";
+  matchCriteriaBreakdown?: Array<{
+    criterion: string;
+    score: number;
+    maxScore: number;
+    detail: string;
+  }>;
+  recommendedNextAction?: string;
+  prepLinks?: Array<{
+    moduleName: string;
+    label: string;
+    description: string;
+    href: string;
+    skill?: string;
+  }>;
 
   matchBreakdown: {
     roleAlignment: "Strong" | "Moderate" | "Weak";
@@ -607,5 +626,6 @@ export interface OpportunityResearchSummary {
   newSinceLastVisit: number;
   closingSoonCount: number;
   sourcesActive: number;
+  feedsConnected?: number;
   lastResearchedAt: string;
 }

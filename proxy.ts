@@ -8,6 +8,8 @@ export function proxy(req: NextRequest) {
   const isGuestStudentPath =
     pathname === "/student" ||
     pathname === "/student/dashboard" ||
+    pathname === "/opportunities" ||
+    pathname.startsWith("/opportunities/") ||
     pathname === "/student/opportunities" ||
     pathname.startsWith("/student/opportunities/") ||
     pathname === "/student/resources" ||
