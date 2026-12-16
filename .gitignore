@@ -47,6 +47,16 @@ next-env.d.ts
 /data/active-sessions/*.json
 !/data/active-sessions/.gitkeep
 
+# ephemeral runtime & test-generated local JSON stores
+/data/code-comprehension-progress.json
+/data/cognalyze-store.json
+/data/dna-security-audit.json
+/data/interview-launch-tickets.json
+/data/saved-opportunities.json
+/data/skill-v2-*.json
+/data/student-opportunity-actions.json
+/data/student-opportunity-applications.json
+
 # standalone sub-services
 /interview-intelligence/
 
