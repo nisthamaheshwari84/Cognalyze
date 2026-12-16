@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireRecruiterAuth } from "@/lib/auth/server";
+import { requireRecruiterAuth, filterEntitiesByRecruiterOrg } from "@/lib/auth/server";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 import { getAllRoles, getRoleById, getRoleVersions, saveRole, approveRole } from "@/lib/recruiter-store";
 import { compileTieredRequirementsFromStructured, normalizeRoleDnaWeights, RoleDNA } from "@/lib/ai/role-dna";
 
@@ -25,8 +26,8 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: true, role });
     }
 
-    const roles = await getAllRoles();
-    return NextResponse.json({ success: true, roles });
+    const roles = filterEntitiesByRecruiterOrg((await getAllRoles()) as any[], authCheck.auth);
+    return NextResponse.json({ success: true, roles }, { headers: DNA_NO_STORE_HEADERS });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }

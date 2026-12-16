@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getStudentConnections, getStudentDsaProgress, getAllTopics, getAllProblems } from "@/lib/dsa-store";
+import { requireStudentOwnership } from "@/lib/auth/server";
 
 export async function GET(
   req: Request,
@@ -8,7 +9,9 @@ export async function GET(
   try {
     const { friendStudentId } = await context.params;
     const { searchParams } = new URL(req.url);
-    const requesterId = searchParams.get("studentId") || "student-demo";
+    const access = await requireStudentOwnership(req, searchParams.get("studentId"));
+    if (!access.ok) return access.response;
+    const requesterId = access.studentId;
 
     // 1. Verify mutual accepted connection
     const connections = await getStudentConnections(requesterId);

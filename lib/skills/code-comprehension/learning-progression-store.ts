@@ -5,6 +5,12 @@
  * LEARN -> WORKED EXAMPLES / VISUAL DRY RUN -> GUIDED PRACTICE -> REPO EXPLORATION -> INTERVIEW SIMULATION -> STUDENT DNA
  */
 
+import fs from "node:fs";
+import path from "node:path";
+import { isSupabaseAvailable, supabaseAdmin } from "@/lib/supabase";
+
+const PROG_STORE_PATH = path.join(process.cwd(), "data", "code-comprehension-progress.json");
+
 export interface Stage1Progress {
   completedModules: string[];
   checkScores: Record<string, number>; // checkId -> score (0 or 100)
@@ -62,6 +68,50 @@ export interface LearningJourneyState {
 
 export class LearningProgressionStore {
   private static store: Map<string, LearningJourneyState> = new Map();
+  private static loadedFromDisk = false;
+
+  private static ensureLoaded(): void {
+    if (this.loadedFromDisk) return;
+    this.loadedFromDisk = true;
+    try {
+      if (fs.existsSync(PROG_STORE_PATH)) {
+        const raw = JSON.parse(fs.readFileSync(PROG_STORE_PATH, "utf8"));
+        if (raw && typeof raw === "object") {
+          for (const [k, v] of Object.entries(raw)) {
+            if (v && typeof v === "object") {
+              this.store.set(k, v as LearningJourneyState);
+            }
+          }
+        }
+      }
+    } catch {}
+  }
+
+  private static persistState(key: string, state: LearningJourneyState): void {
+    this.store.set(key, state);
+    try {
+      const dir = path.dirname(PROG_STORE_PATH);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      const out: Record<string, LearningJourneyState> = {};
+      for (const [k, v] of this.store.entries()) out[k] = v;
+      fs.writeFileSync(PROG_STORE_PATH, JSON.stringify(out, null, 2), "utf8");
+    } catch {}
+
+    void (async () => {
+      try {
+        const ok = await isSupabaseAvailable();
+        if (!ok || !supabaseAdmin) return;
+        await supabaseAdmin.from("student_skill_progress").insert({
+          candidate_id: state.candidateId,
+          domain_slug: "code_comprehension",
+          resource_id: `stage_${state.currentStage}`,
+          score: state.stage5.overallInterviewScore ?? state.stage3.averageScore ?? 0,
+          details: state,
+          completed_at: state.lastActiveTimestamp,
+        });
+      } catch {}
+    })();
+  }
 
   private static getKey(tenantId: string, candidateId: string): string {
     return `${tenantId}::${candidateId}`;
@@ -71,6 +121,7 @@ export class LearningProgressionStore {
    * Initializes or fetches student learning progression
    */
   static getProgress(tenantId: string, candidateId: string): LearningJourneyState {
+    this.ensureLoaded();
     const key = this.getKey(tenantId, candidateId);
     let state = this.store.get(key);
 
@@ -88,18 +139,18 @@ export class LearningProgressionStore {
         stage2: {
           completedWorkflows: [],
           modeCompletions: {},
-          predictionAccuracy: 100,
+          predictionAccuracy: 0,
           isStageComplete: false,
         },
         stage3: {
           solvedScenarios: [],
           hintsUsedCount: 0,
           totalPenaltyAccrued: 0,
-          averageScore: 100,
+          averageScore: 0,
         isStageComplete: false,
         },
         stage4: {
-          exploredCodebases: ["taskflow-api-v1"],
+          exploredCodebases: [],
           solvedBugIds: [],
           sandboxPassCount: 0,
           isStageComplete: false,
@@ -155,7 +206,7 @@ export class LearningProgressionStore {
 
     this.recomputeNextAction(state);
     state.lastActiveTimestamp = new Date().toISOString();
-    this.store.set(key, state);
+    this.persistState(key, state);
 
     return JSON.parse(JSON.stringify(state));
   }
@@ -195,7 +246,7 @@ export class LearningProgressionStore {
 
     this.recomputeNextAction(state);
     state.lastActiveTimestamp = new Date().toISOString();
-    this.store.set(key, state);
+    this.persistState(key, state);
 
     return JSON.parse(JSON.stringify(state));
   }
@@ -259,7 +310,7 @@ export class LearningProgressionStore {
 
     this.recomputeNextAction(state);
     state.lastActiveTimestamp = new Date().toISOString();
-    this.store.set(key, state);
+    this.persistState(key, state);
 
     return JSON.parse(JSON.stringify(state));
   }
@@ -284,7 +335,7 @@ export class LearningProgressionStore {
 
     this.recomputeNextAction(state);
     state.lastActiveTimestamp = new Date().toISOString();
-    this.store.set(key, state);
+    this.persistState(key, state);
 
     return JSON.parse(JSON.stringify(state));
   }

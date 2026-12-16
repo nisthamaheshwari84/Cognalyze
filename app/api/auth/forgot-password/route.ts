@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { getUserByEmail, createPasswordResetToken, syncStoreWithCloud, saveStoreToCloud } from "@/lib/auth/store";
-import { sendPasswordResetEmail, isEmailConfigured } from "@/lib/email/email-service";
+import { sendPasswordResetEmail } from "@/lib/email/email-service";
 import { supabase } from "@/lib/supabase";
+import { enforceApiRateLimit, getTrustedPublicOrigin, safeErrorResponse } from "@/lib/security/http-hardening";
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,13 +15,16 @@ export async function POST(req: NextRequest) {
     }
 
     const normalizedEmail = email.toLowerCase().trim();
+    const ipLimit = enforceApiRateLimit(req, "forgot-pw-ip", 15, 15 * 60);
+    if (ipLimit) return ipLimit;
+    const emailLimit = enforceApiRateLimit(req, "forgot-pw-email", 5, 15 * 60, normalizedEmail);
+    if (emailLimit) return emailLimit;
 
     // Sync cloud store first
     await syncStoreWithCloud();
 
-    const host = req.headers.get("x-forwarded-host") || req.headers.get("host") || "localhost:3000";
-    const proto = req.headers.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || `${proto}://${host}`;
+    // Prevent Host / X-Forwarded-Host header poisoning by strictly using verified server origin
+    const baseUrl = getTrustedPublicOrigin();
 
     // 1. Supabase Auth native password reset
     try {
@@ -46,7 +50,7 @@ export async function POST(req: NextRequest) {
       try {
         await sendPasswordResetEmail(user.email, resetUrl, user.fullName);
       } catch (err: any) {
-        console.error("Failed to send password reset email:", err);
+        console.error("Failed to send password reset email:", err?.message || err);
       }
     }
 
@@ -55,7 +59,6 @@ export async function POST(req: NextRequest) {
       message: "If an account exists with this email, a password reset link has been sent. Please check your inbox and spam folder."
     });
   } catch (err: any) {
-    console.error("Forgot password error:", err);
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return safeErrorResponse("Something went wrong. Please try again.", err, 500, "FORGOT_PASSWORD_ERROR");
   }
 }

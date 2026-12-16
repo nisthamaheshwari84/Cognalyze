@@ -1,21 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { opportunityService } from "@/lib/opportunities/opportunity-service";
+import { requireAdminOrCronAccess, safeErrorResponse } from "@/lib/security/http-hardening";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
 /**
  * POST /api/internal/opportunities/sync
  * 
- * Scheduled / on-demand background sync endpoint.
- * Discovers and synchronizes opportunities across all active source adapters:
- * Unstop, Devpost, Devfolio, MLH, Hack2Skill, IIT Portals, Company Careers, Startups, ATS.
- * 
- * Query / Body parameters:
- * - forceRefresh (boolean): Forces re-discovery ignoring TTL.
+ * Protected background sync endpoint requiring Cron Bearer or Admin authorization.
  */
 export async function POST(request: NextRequest) {
   try {
+    const guard = await requireAdminOrCronAccess(request, { allowCronBearer: true });
+    if (!guard.authorized) return guard.response;
+
     let forceRefresh = false;
 
-    // Check query params or body
     const { searchParams } = new URL(request.url);
     if (searchParams.get("forceRefresh") === "true") {
       forceRefresh = true;
@@ -30,20 +29,16 @@ export async function POST(request: NextRequest) {
 
     const syncResult = await opportunityService.syncAllSources(forceRefresh);
 
-    return NextResponse.json({
-      success: true,
-      message: "Multi-source opportunity synchronization completed",
-      syncResult,
-      timestamp: new Date().toISOString()
-    });
-  } catch (error: any) {
-    console.error("[POST /api/internal/opportunities/sync] Error:", error);
     return NextResponse.json(
       {
-        success: false,
-        error: error.message || "Failed to synchronize opportunity sources"
+        success: true,
+        message: "Multi-source opportunity synchronization completed",
+        syncResult,
+        timestamp: new Date().toISOString()
       },
-      { status: 500 }
+      { headers: DNA_NO_STORE_HEADERS }
     );
+  } catch (error: any) {
+    return safeErrorResponse("Failed to synchronize opportunity sources.", error, 500, "INTERNAL_SYNC_ERROR");
   }
 }

@@ -693,6 +693,21 @@ function DSACodingArenaContent() {
         if (data.postFeedback) {
           setPostFeedback(data.postFeedback);
         }
+        // Sync verified pass to unified A2Z DSA Progress Store (`dsa_progress`)
+        if (data.passed && candidateId) {
+          void fetch("/api/dsa/progress", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              studentId: candidateId,
+              problemId: activeProblem.id,
+              status: "solved",
+              timeSpentSeconds: 180,
+              codeSubmission: code,
+              language: selectedLanguage,
+            }),
+          }).catch(() => {});
+        }
         refreshCandidateData(candidateId);
       }
     } catch (err: any) {
@@ -938,7 +953,7 @@ function DSACodingArenaContent() {
             </div>
 
             {/* Mode Selector Tabs (Disabled during active interview to prevent desync) */}
-            <div style={{ display: "flex", background: "#F6F5F1", padding: 3, borderRadius: 8, border: "1px solid #E4E1DA", gap: 2 }}>
+            <div style={{ display: "flex", background: "#F6F5F1", padding: 3, borderRadius: 8, border: "1px solid #E4E1DA", gap: 2, overflowX: "auto", maxWidth: "100%", WebkitOverflowScrolling: "touch" }}>
               {[
                 { id: "learn", label: "💡 Learn" },
                 { id: "practice", label: "🛠️ Practice" },
@@ -957,6 +972,8 @@ function DSACodingArenaContent() {
                     color: mode === m.id ? "#FFFFFF" : "#667085",
                     fontSize: 11,
                     fontWeight: 700,
+                    whiteSpace: "nowrap",
+                    flexShrink: 0,
                     cursor: "pointer",
                     transition: "all 0.15s ease"
                   }}
@@ -1694,6 +1711,7 @@ function DSACodingArenaContent() {
               display: "flex",
               flexDirection: "column",
               gap: 14,
+              minWidth: 0,
               maxHeight: "calc(100vh - 140px)",
               overflowY: "auto",
               position: "sticky",
@@ -1750,7 +1768,7 @@ function DSACodingArenaContent() {
                           fontWeight: 700,
                           outline: "none",
                           cursor: "pointer",
-                          maxWidth: 340
+                          maxWidth: "min(100%, 340px)"
                         }}
                       >
                         {problemsList.map(p => (
@@ -1845,6 +1863,7 @@ function DSACodingArenaContent() {
               display: "flex",
               flexDirection: "column",
               gap: 14,
+              minWidth: 0,
               maxHeight: "calc(100vh - 140px)",
               overflowY: "auto",
               position: "sticky",

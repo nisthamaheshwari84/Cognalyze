@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { recordSpacedReview } from "@/lib/dsa-store";
+import { requireStudentOwnership } from "@/lib/auth/server";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
 export async function POST(
   req: Request,
@@ -8,7 +10,12 @@ export async function POST(
   try {
     const { problemId } = await context.params;
     const body = await req.json();
-    const { result, studentId = "student-demo" } = body;
+    const access = await requireStudentOwnership(req, body.studentId, {
+      allowTestBypassWithoutCookie: true,
+    });
+    if (!access.ok) return access.response;
+    const studentId = access.studentId;
+    const { result } = body;
 
     if (result !== "retained" && result !== "forgot") {
       return NextResponse.json(

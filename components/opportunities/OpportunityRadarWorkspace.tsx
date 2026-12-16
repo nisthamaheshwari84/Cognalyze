@@ -34,6 +34,7 @@ import {
 
 export type RadarTabId =
   | "for_you"
+  | "all_opportunities"
   | "internships"
   | "jobs"
   | "hackathons"
@@ -174,7 +175,8 @@ interface ApplicationTrackerEntry {
 }
 
 const TABS: Array<{ id: RadarTabId; label: string; icon: React.ComponentType<{ size?: number }> }> = [
-  { id: "for_you", label: "For You", icon: Sparkles },
+  { id: "for_you", label: "Featured For You", icon: Sparkles },
+  { id: "all_opportunities", label: "All Opportunities", icon: Radar },
   { id: "internships", label: "Internships", icon: Briefcase },
   { id: "jobs", label: "Jobs", icon: Laptop },
   { id: "hackathons", label: "Hackathons & Challenges", icon: Trophy },
@@ -337,6 +339,9 @@ export default function OpportunityRadarWorkspace({ initialTab = "for_you" }: { 
         if (opts?.forceRefresh) params.set("forceRefresh", "true");
         if (targetQ.trim()) params.set("q", targetQ.trim());
         if (targetMode !== "all") params.set("workMode", targetMode);
+        if (targetTab === "all_opportunities") {
+          params.set("scope", "all");
+        }
         if (
           targetTab === "internships" ||
           targetTab === "jobs" ||
@@ -1024,7 +1029,7 @@ export default function OpportunityRadarWorkspace({ initialTab = "for_you" }: { 
                 ? savedIds.size
                 : tab.id === "tracker"
                 ? applications.length
-                : tab.id === "for_you"
+                : tab.id === "for_you" || tab.id === "all_opportunities"
                 ? categoryCounts?.all ?? null
                 : tab.id === "internships"
                 ? categoryCounts?.internships ?? null
@@ -1443,7 +1448,7 @@ export default function OpportunityRadarWorkspace({ initialTab = "for_you" }: { 
                 </p>
               </div>
             ) : (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))", gap: 14 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))", gap: 14 }}>
                 {aggregatedGaps.map((gap) => (
                   <div
                     key={gap.skill}

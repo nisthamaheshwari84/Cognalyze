@@ -121,14 +121,16 @@ export default function GlobalSearchModal({
         display: "flex",
         alignItems: "flex-start",
         justifyContent: "center",
-        paddingTop: "12vh"
+        padding: "12vh 12px 16px"
       }}
       onClick={onClose}
     >
       <div
         style={{
           width: "100%",
-          maxWidth: 620,
+          maxWidth: "min(620px, calc(100vw - 24px))",
+          maxHeight: "82dvh",
+          overflowY: "auto",
           background: isDark ? "#0E1B2E" : "#FFFFFF",
           border: `1px solid ${isDark ? "#223750" : "#E4E1DA"}`,
           borderRadius: 16,

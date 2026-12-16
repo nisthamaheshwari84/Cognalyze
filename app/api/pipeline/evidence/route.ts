@@ -1,17 +1,14 @@
 import { NextResponse } from "next/server";
 import { getEvidenceForCandidate, getCandidateDecisions } from "@/lib/evidence/storage";
+import { requireStudentOwnership } from "@/lib/auth/server";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const candidateId = searchParams.get("candidateId");
-
-    if (!candidateId) {
-      return NextResponse.json(
-        { success: false, error: "candidateId is required" },
-        { status: 400 }
-      );
-    }
+    const access = await requireStudentOwnership(req, searchParams.get("candidateId"));
+    if (!access.ok) return access.response;
+    const candidateId = access.studentId;
 
     const [evidence, decisions] = await Promise.all([
       getEvidenceForCandidate(candidateId),

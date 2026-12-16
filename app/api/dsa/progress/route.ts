@@ -6,12 +6,18 @@ import {
   updateDsaProblemProgress
 } from "@/lib/dsa-store";
 import { getAuthenticatedContext } from "@/lib/auth/server";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
 export async function GET(req: Request) {
   try {
     const auth = await getAuthenticatedContext(req as any);
     const { searchParams } = new URL(req.url);
-    const studentId = auth?.user?.id || (searchParams.get("studentId") === "student-demo" ? "student-demo" : null);
+    const reqId = searchParams.get("studentId");
+    if (auth?.user?.id && reqId && reqId !== auth.user.id) {
+      return NextResponse.json({ error: "FORBIDDEN" }, { status: 403, headers: DNA_NO_STORE_HEADERS });
+    }
+    const allowDemo = process.env.NODE_ENV !== "production" && reqId === "student-demo";
+    const studentId = auth?.user?.id || (allowDemo ? "student-demo" : null);
     const topicId = searchParams.get("topicId") || undefined;
 
     const [topics, problems, progressMap] = await Promise.all([
@@ -47,10 +53,14 @@ export async function POST(req: Request) {
   try {
     const auth = await getAuthenticatedContext(req as any);
     const body = await req.json();
-    const studentId = auth?.user?.id || (body.studentId === "student-demo" ? "student-demo" : null);
+    if (auth?.user?.id && body.studentId && body.studentId !== auth.user.id) {
+      return NextResponse.json({ error: "FORBIDDEN" }, { status: 403, headers: DNA_NO_STORE_HEADERS });
+    }
+    const allowDemo = process.env.NODE_ENV !== "production" && body.studentId === "student-demo";
+    const studentId = auth?.user?.id || (allowDemo ? "student-demo" : null);
 
     if (!studentId) {
-      return NextResponse.json({ error: "Unauthorized. Please sign in to save problem progress." }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized. Please sign in to save problem progress." }, { status: 401, headers: DNA_NO_STORE_HEADERS });
     }
 
     const {

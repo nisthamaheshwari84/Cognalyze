@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedContext } from "@/lib/auth/server";
 import { getStudentDNAFull, setUserTargetRole, invalidateUserDNAScope } from "@/lib/dna/store";
 import { getStudentProfileCompletionState } from "@/lib/auth/store";
+import { publishStudentIntelligenceEvent } from "@/lib/intelligence/unified-student-os";
 
 export const dynamic = "force-dynamic";
 
@@ -103,6 +104,12 @@ export async function POST(req: NextRequest) {
 
     if (body.targetRoleKey) {
       setUserTargetRole(candidateId, body.targetRoleKey);
+      await publishStudentIntelligenceEvent({
+        studentId: candidateId,
+        eventType: "career_goal_changed",
+        sourceModule: "student_dna",
+        payload: { primaryRole: body.targetRoleKey },
+      });
     }
 
     const dna = await getStudentDNAFull(candidateId);

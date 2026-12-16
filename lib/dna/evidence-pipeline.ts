@@ -225,8 +225,8 @@ export function createNormalizedEvidence(params: CreateEvidenceParams): DNAEvide
       strength = 0.5;
     }
   } else if (params.sourceType === "github" || params.sourceType === "project") {
-    verificationStatus = "DEMONSTRATED";
-    strength = 0.8;
+    verificationStatus = params.trustedServerVerified === true ? "VERIFIED" : "DEMONSTRATED";
+    strength = params.trustedServerVerified === true ? 0.92 : 0.8;
   } else if (params.sourceType === "leetcode" || params.sourceType === "codeforces") {
     verificationStatus = "OBSERVED";
     strength = 0.85;

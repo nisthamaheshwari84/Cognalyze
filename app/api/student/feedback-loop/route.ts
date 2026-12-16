@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { getStudentDNA, recordHackathonOutcome, invalidateStudentDNACache } from "@/lib/ai/student-dna";
 import { getStudentProfile, upsertStudentProfile, DEMO_STUDENT_PROFILE } from "@/lib/placement-store";
+import { requireStudentOwnership } from "@/lib/auth/server";
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
     const {
-      candidateId = "student-demo",
+      candidateId: requestedCandidateId,
       hackathonId,
       hackathonTitle,
       status = "completed",
@@ -14,6 +15,10 @@ export async function POST(req: Request) {
       newProject,
       teamRole
     } = body;
+
+    const access = await requireStudentOwnership(req, requestedCandidateId);
+    if (!access.ok) return access.response;
+    const candidateId = access.studentId;
 
     if (!hackathonId || !hackathonTitle) {
       return NextResponse.json({ error: "Missing required hackathonId or hackathonTitle" }, { status: 400 });

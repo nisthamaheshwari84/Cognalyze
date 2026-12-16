@@ -458,9 +458,9 @@ export default function UnifiedLearningWorkspace({
       </header>
 
       {/* ── MAIN WORKSPACE: SIDEBAR + CONTENT ─────────────────────── */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex flex-col lg:flex-row lg:overflow-hidden">
         {/* ── LEFT SIDEBAR: FOCUSED SUBJECT HIERARCHY ───────────── */}
-        <aside className="w-80 border-r border-[#E4E1DA] bg-white flex flex-col flex-shrink-0 h-[calc(100vh-112px)] overflow-y-auto">
+        <aside className="w-full lg:w-80 border-b lg:border-b-0 lg:border-r border-[#E4E1DA] bg-white flex flex-col flex-shrink-0 max-h-[340px] lg:max-h-none lg:h-[calc(100dvh-112px)] overflow-y-auto">
           {/* Subject Summary Card */}
           <div className="p-4 border-b border-[#E4E1DA] bg-[#FAFAF8]">
             <div className="flex items-center gap-2 mb-1.5">

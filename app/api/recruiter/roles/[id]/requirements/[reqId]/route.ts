@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { requireRecruiterAuth, isEntityOwnedByRecruiterOrg } from "@/lib/auth/server";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 import { getAllRoles, saveRole } from "@/lib/recruiter-store";
 import { recordAuditEntry } from "@/lib/infra/audit";
 import { RoleRequirementCategory, RequirementStatus } from "@/lib/roles/types";
@@ -8,15 +10,19 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string; reqId: string }> }
 ) {
   try {
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
     const { id: roleId, reqId } = await params;
     const body = await req.json();
-    const { category, status, text: newText, actorId = "recruiter" } = body;
+    const { category, status, text: newText } = body;
+    const actorId = authCheck.auth.user.id || "recruiter";
 
     const roles = await getAllRoles();
     const role = roles.find((r) => r.id === roleId);
 
-    if (!role) {
-      return NextResponse.json({ success: false, error: "Role not found" }, { status: 404 });
+    if (!role || !isEntityOwnedByRecruiterOrg(role as any, authCheck.auth)) {
+      return NextResponse.json({ success: false, error: "Role not found" }, { status: 404, headers: DNA_NO_STORE_HEADERS });
     }
 
     if (!role.spineRequirements) {

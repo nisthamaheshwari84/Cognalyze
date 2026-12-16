@@ -1,16 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { OpportunitySourceRegistry } from "@/lib/opportunities/adapters/registry";
-import { getAuthenticatedContext } from "@/lib/auth/server";
+import { requireAdminOrCronAccess, safeErrorResponse } from "@/lib/security/http-hardening";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
-/**
- * GET /api/admin/opportunities/sources
- * 
- * Returns the comprehensive Source Directory for administrative inspection,
- * observability, connector health monitoring, and feed configuration guidance.
- * Protects secrets: Never exposes API tokens, auth headers, or private query params.
- */
 export async function GET(req: NextRequest) {
   try {
+    const guard = await requireAdminOrCronAccess(req);
+    if (!guard.authorized) return guard.response;
+
     const registry = OpportunitySourceRegistry.getInstance();
     registry.syncFromEnvironment();
     const entries = registry.getRegistryEntries();
@@ -65,26 +62,25 @@ export async function GET(req: NextRequest) {
     const requiresAuthCount = enrichedEntries.filter(e => e.status === "REQUIRES_AUTH").length;
     const disabledCount = enrichedEntries.filter(e => e.status === "DISABLED").length;
 
-    return NextResponse.json({
-      success: true,
-      summary: {
-        totalConnectors: enrichedEntries.length,
-        activeConnectors: activeCount,
-        requiresApproval: requiresApprovalCount,
-        requiresAuth: requiresAuthCount,
-        disabled: disabledCount
-      },
-      sources: enrichedEntries,
-      environmentConfig: {
-        configuredFeedsEnvPresent: Boolean(process.env.OPPORTUNITY_FEEDS_JSON),
-        cronSecretConfigured: Boolean(process.env.OPPORTUNITY_CRON_SECRET)
-      }
-    });
-  } catch (error: any) {
-    console.error("[GET /api/admin/opportunities/sources] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to load source directory" },
-      { status: 500 }
+      {
+        success: true,
+        summary: {
+          totalConnectors: enrichedEntries.length,
+          activeConnectors: activeCount,
+          requiresApproval: requiresApprovalCount,
+          requiresAuth: requiresAuthCount,
+          disabled: disabledCount
+        },
+        sources: enrichedEntries,
+        environmentConfig: {
+          configuredFeedsEnvPresent: Boolean(process.env.OPPORTUNITY_FEEDS_JSON),
+          cronSecretConfigured: Boolean(process.env.OPPORTUNITY_CRON_SECRET)
+        }
+      },
+      { headers: DNA_NO_STORE_HEADERS }
     );
+  } catch (error: any) {
+    return safeErrorResponse("Failed to load source directory.", error, 500, "ADMIN_SOURCES_ERROR");
   }
 }

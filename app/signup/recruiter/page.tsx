@@ -13,6 +13,8 @@ export default function RecruiterSignupPage() {
   const [designation, setDesignation] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [confirmMinimumAge, setConfirmMinimumAge] = useState(false);
+  const [acceptLegalTerms, setAcceptLegalTerms] = useState(false);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +44,11 @@ export default function RecruiterSignupPage() {
       return;
     }
 
+    if (!confirmMinimumAge || !acceptLegalTerms) {
+      setError("Please confirm age eligibility (18+) and accept the Terms of Service and Privacy Policy.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -55,7 +62,9 @@ export default function RecruiterSignupPage() {
           designation,
           password,
           confirmPassword,
-          accountType: "recruiter"
+          accountType: "recruiter",
+          confirmMinimumAge,
+          acceptLegalTerms
         })
       });
 
@@ -387,6 +396,34 @@ export default function RecruiterSignupPage() {
                 }}
                 className="w-full px-3.5 py-2.5 rounded-lg border placeholder-slate-400 text-sm focus:outline-none focus:border-[#356AE6] transition-colors"
               />
+            </div>
+
+            <div className="space-y-2 pt-1 text-xs text-slate-700">
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={confirmMinimumAge}
+                  onChange={(e) => setConfirmMinimumAge(e.target.checked)}
+                  required
+                  className="mt-0.5 h-4 w-4"
+                />
+                <span>I confirm I am at least 18 years old and authorized to represent my employer organization.</span>
+              </label>
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={acceptLegalTerms}
+                  onChange={(e) => setAcceptLegalTerms(e.target.checked)}
+                  required
+                  className="mt-0.5 h-4 w-4"
+                />
+                <span>
+                  I agree to the{" "}
+                  <Link href="/terms" className="text-[#6D28D9] underline font-semibold">Terms of Service</Link>{" "}
+                  and{" "}
+                  <Link href="/privacy" className="text-[#6D28D9] underline font-semibold">Privacy Policy</Link>.
+                </span>
+              </label>
             </div>
 
             <button

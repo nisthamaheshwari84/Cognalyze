@@ -69,6 +69,7 @@ export async function syncArenaAttemptToDNA(
     claim: `Demonstrated ${attempt.score}% verified performance on ${lessonTitle} (${isIndependent ? "Independent" : "Guided"}).`,
     strength: Math.min(1.0, Math.max(0.25, attempt.score / 100)),
     timestamp: attempt.completedAt,
+    trustedServerVerified: true,
     metadata: {
       score: attempt.score,
       trackSlug: attempt.trackSlug,

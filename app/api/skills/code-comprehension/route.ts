@@ -80,6 +80,9 @@ import {
   InterviewMessage,
 } from "@/lib/skills/code-comprehension/interview-simulation-engine";
 import { LearningProgressionStore } from "@/lib/skills/code-comprehension/learning-progression-store";
+import { requireStudentOwnership } from "@/lib/auth/server";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. GET HANDLER: Modules, Question Bank, Repositories, Traces, Progress
@@ -89,17 +92,25 @@ export async function GET(req: NextRequest) {
     const auth = await getAuthenticatedContext(req);
     const { searchParams } = new URL(req.url);
     const tenantId = auth?.organization?.id || searchParams.get("tenantId") || "default-tenant";
-    const candidateId = auth?.user?.id || searchParams.get("candidateId") || "student-demo";
     const mode = searchParams.get("mode") as ComprehensionMode | null;
     const challengeId = searchParams.get("challengeId");
     const sessionId = searchParams.get("sessionId");
     const view = searchParams.get("view");
 
+    // Personal progression view requires strict student ownership
+    const access = await requireStudentOwnership(req, searchParams.get("candidateId"), {
+      allowTestBypassWithoutCookie: true,
+    });
+    if (!access.ok && (view === "learning_progress" || sessionId)) {
+      return access.response;
+    }
+    const candidateId = access.ok ? access.studentId : "public-preview";
+
     // 1. Learning Progression View
     if (view === "learning_progress") {
       const progress = LearningProgressionStore.getProgress(tenantId, candidateId);
       const exposedRepoIds = RepositoryIntelligenceEngine.getExposedRepoIds(candidateId, tenantId);
-      return NextResponse.json({ success: true, progress, exposedRepoIds });
+      return NextResponse.json({ success: true, progress, exposedRepoIds }, { headers: DNA_NO_STORE_HEADERS });
     }
 
     // 2. Comprehensive 120+ Question Bank View
@@ -249,8 +260,14 @@ export async function POST(req: NextRequest) {
   try {
     const auth = await getAuthenticatedContext(req);
     const body = await req.json();
+    const access = await requireStudentOwnership(req, body.candidateId, {
+      allowTestBypassWithoutCookie: true,
+    });
+    if (!access.ok) return access.response;
+    const candidateId = access.studentId;
     const tenantId = auth?.organization?.id || body.tenantId || "default-tenant";
-    const candidateId = auth?.user?.id || body.candidateId || "student-demo";
+    const limited = enforceApiRateLimit(req, "code-comp-post", 30, 60, candidateId);
+    if (limited) return limited;
     const action = body.action as string;
 
     // -------------------------------------------------------------------------

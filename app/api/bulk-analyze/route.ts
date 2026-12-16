@@ -1,10 +1,20 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { rankAllCandidates } from "@/lib/ai/twoPassRanker";
 import { jobs } from "@/lib/ai/jobStore";
 import { getRoleById, addCandidate } from "@/lib/recruiter-store";
+import { requireRecruiterAuth, isEntityOwnedByRecruiterOrg } from "@/lib/auth/server";
+import { enforceApiRateLimit, safeErrorResponse } from "@/lib/security/http-hardening";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
 export async function POST(req: Request) {
   try {
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
+    const limited = enforceApiRateLimit(req, "bulk-analyze", 10, 60, authCheck.auth.user.id);
+    if (limited) return limited;
+
     const { jobDescription, candidates, roleId } = await req.json();
 
     let effectiveJd = (jobDescription || "").trim();
@@ -12,6 +22,9 @@ export async function POST(req: Request) {
 
     if (roleId) {
       const role = await getRoleById(roleId);
+      if (role && !isEntityOwnedByRecruiterOrg(role as any, authCheck.auth)) {
+        return NextResponse.json({ error: "Role not found" }, { status: 404, headers: DNA_NO_STORE_HEADERS });
+      }
       if (role) {
         targetRoleTitle = role.title;
         const reqLines = (role.tieredRequirements || []).map(
@@ -35,16 +48,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Max 2000 candidates per batch" }, { status: 400 });
     }
 
-    const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const jobId = `job_${crypto.randomUUID()}`;
     
     // Map candidates to match the expected CandidateResult shape: { id, name, resumeText }
     const queueCandidates = candidates.map((c: any, idx: number) => ({
-      id: c.id || `bulk-cand-${Date.now()}-${idx}`,
+      id: c.id || `bulk-cand-${crypto.randomUUID()}-${idx}`,
       name: c.name || `Candidate ${idx + 1}`,
       resumeText: c.resume || c.resumeText || c.text || ""
     }));
 
-    jobs.set(jobId, { status: "processing", progress: 0, total: queueCandidates.length, phase: "Scoring candidates" });
+    jobs.set(jobId, { ownerId: authCheck.auth.user.id, status: "processing", progress: 0, total: queueCandidates.length, phase: "Scoring candidates" });
 
     // Fire and forget - runs in background, progress reports update the Map
     rankAllCandidates(queueCandidates, effectiveJd, ({ completed, total, phase }) => {
@@ -98,20 +111,23 @@ export async function POST(req: Request) {
 
 export async function GET(req: Request) {
   try {
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
     const { searchParams } = new URL(req.url);
     const jobId = searchParams.get("jobId");
 
     if (!jobId) {
-      return NextResponse.json({ error: "Missing jobId parameter" }, { status: 400 });
+      return NextResponse.json({ error: "Missing jobId parameter" }, { status: 400, headers: DNA_NO_STORE_HEADERS });
     }
 
     const job = jobs.get(jobId);
-    if (!job) {
-      return NextResponse.json({ error: "Job not found" }, { status: 404 });
+    if (!job || (job.ownerId && job.ownerId !== authCheck.auth.user.id)) {
+      return NextResponse.json({ error: "Job not found" }, { status: 404, headers: DNA_NO_STORE_HEADERS });
     }
 
-    return NextResponse.json(job);
+    return NextResponse.json(job, { headers: DNA_NO_STORE_HEADERS });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to retrieve status" }, { status: 500 });
+    return safeErrorResponse("Failed to retrieve status.", error, 500, "BULK_STATUS_ERROR");
   }
 }

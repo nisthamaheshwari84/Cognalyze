@@ -10,6 +10,8 @@
  * 5. Unknown is explicitly distinct from zero.
  */
 
+import { getSkillBySlug, resolveSkillSlug } from "@/lib/skills/v2/catalog";
+
 export type SkillCategory =
   | "Languages"
   | "Frontend"
@@ -637,29 +639,97 @@ export const CANONICAL_SKILL_TAXONOMY: Record<string, CanonicalSkill> = {
   }
 };
 
+const DOMAIN_CATEGORY_MAP: Record<string, SkillCategory> = {
+  "dom-a-programming": "Languages",
+  "dom-b-dsa": "Core CS & DSA",
+  "dom-c-cs-core": "Core CS & DSA",
+  "dom-d-frontend": "Frontend",
+  "dom-e-backend": "Backend & APIs",
+  "dom-f-fullstack": "Backend & APIs",
+  "dom-g-system-design": "Core CS & DSA",
+  "dom-h-databases": "Data & Databases",
+  "dom-i-data-analytics": "Data & Databases",
+  "dom-j-ai-ml": "AI & ML",
+  "dom-k-genai": "AI & ML",
+  "dom-l-cloud-devops": "DevOps & Cloud",
+  "dom-m-security": "Backend & APIs",
+  "dom-n-testing": "DevOps & Cloud",
+  "dom-o-mobile": "Frontend",
+  "dom-p-specialized": "Core CS & DSA",
+  "dom-q-comprehension": "Core CS & DSA",
+  "dom-r-career": "Communication & Behavioral",
+  "dom-s-se-practice": "Communication & Behavioral",
+  "dom-t-product": "Communication & Behavioral",
+};
+
 /**
- * Normalizes any freeform skill text to its canonical taxonomy representation.
+ * Normalizes any freeform skill text or Skill Practice v2 slug to its canonical taxonomy representation.
  * Returns null if no match found.
  */
 export function normalizeSkill(rawName: string): CanonicalSkill | null {
   if (!rawName || typeof rawName !== "string") return null;
   const clean = rawName.trim().toLowerCase();
+  const underscored = clean.replace(/[\s-]+/g, "_");
 
-  // 1. Direct match by skillId
+  // 1. Direct match by skillId (raw or hyphen->underscore normalized)
   if (CANONICAL_SKILL_TAXONOMY[clean]) {
     return CANONICAL_SKILL_TAXONOMY[clean];
   }
+  if (CANONICAL_SKILL_TAXONOMY[underscored]) {
+    return CANONICAL_SKILL_TAXONOMY[underscored];
+  }
 
-  // 2. Exact match against aliases
+  // 2. Exact match against aliases (both raw and hyphen/space normalized)
   for (const skill of Object.values(CANONICAL_SKILL_TAXONOMY)) {
-    if (skill.aliases.some(alias => alias === clean)) {
+    if (
+      skill.aliases.some(
+        (alias) => alias === clean || alias.replace(/[\s-]+/g, "_") === underscored
+      )
+    ) {
       return skill;
     }
   }
 
-  // 3. Substring/fuzzy alias matching
+  // 3. Resolve against the canonical 348-skill Skill Practice v2 registry before fuzzy matching
+  const v2Slug = resolveSkillSlug(clean);
+  const v2Skill = getSkillBySlug(v2Slug) || getSkillBySlug(clean);
+  if (v2Skill) {
+    // Check if its title or canonical aliases map cleanly to an existing canonical DNA ID
+    for (const candidateAlias of [v2Skill.slug, v2Skill.title, ...v2Skill.aliases]) {
+      const normKey = candidateAlias.trim().toLowerCase().replace(/[\s-]+/g, "_");
+      if (CANONICAL_SKILL_TAXONOMY[normKey]) {
+        return CANONICAL_SKILL_TAXONOMY[normKey];
+      }
+      const exactAliasHit = Object.values(CANONICAL_SKILL_TAXONOMY).find((s) =>
+        s.aliases.some(
+          (a) => a === candidateAlias.toLowerCase() || a.replace(/[\s-]+/g, "_") === normKey
+        )
+      );
+      if (exactAliasHit) return exactAliasHit;
+    }
+
+    return {
+      skillId: v2Skill.slug,
+      name: v2Skill.title,
+      aliases: Array.from(new Set([v2Skill.slug, v2Skill.title.toLowerCase(), ...v2Skill.aliases])),
+      category: DOMAIN_CATEGORY_MAP[v2Skill.domainId] || "Core CS & DSA",
+      prerequisites: v2Skill.prerequisites,
+      proficiencyLevels: {
+        1: { label: "Familiar", description: `${v2Skill.title} core syntax and fundamentals.` },
+        2: { label: "Beginner", description: `${v2Skill.title} guided exercises and checkpoints.` },
+        3: { label: "Intermediate", description: `${v2Skill.title} independent problem-solving.` },
+        4: { label: "Advanced", description: `${v2Skill.title} production patterns and trade-offs.` },
+        5: {
+          label: "Strongly Demonstrated",
+          description: `Verified via Cognalyze labs, assessments, and applied projects in ${v2Skill.title}.`,
+        },
+      },
+    };
+  }
+
+  // 4. Substring/fuzzy alias matching as fallback
   for (const skill of Object.values(CANONICAL_SKILL_TAXONOMY)) {
-    if (skill.aliases.some(alias => clean.includes(alias) || alias.includes(clean))) {
+    if (skill.aliases.some((alias) => clean.includes(alias) || alias.includes(clean))) {
       return skill;
     }
   }

@@ -90,7 +90,8 @@ export default function EditStudentDnaModal({
       <div
         style={{
           width: "100%",
-          maxWidth: 520,
+          maxWidth: "min(520px, calc(100vw - 24px))",
+          maxHeight: "90dvh",
           backgroundColor: isDark ? "#0E1B2E" : "#FFFFFF",
           borderRadius: 12,
           border: isDark ? "1px solid #223750" : "1px solid #E4E1DA",
@@ -99,7 +100,7 @@ export default function EditStudentDnaModal({
             : "0 20px 40px -10px rgba(22, 42, 67, 0.18)",
           display: "flex",
           flexDirection: "column",
-          overflow: "hidden"
+          overflowY: "auto"
         }}
         onClick={(e) => e.stopPropagation()}
       >

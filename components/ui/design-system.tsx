@@ -49,13 +49,13 @@ export function Button({
     border: "1px solid transparent",
     outline: "none",
     fontFamily: "inherit",
-    whiteSpace: "nowrap",
+    maxWidth: "100%",
   };
 
   const sizeStyles: Record<string, React.CSSProperties> = {
-    sm: { padding: "5px 10px", fontSize: 12, height: 28 },
-    md: { padding: "7px 14px", fontSize: 13, height: 34 },
-    lg: { padding: "10px 18px", fontSize: 14, height: 42 },
+    sm: { padding: "5px 10px", fontSize: 12, minHeight: 30 },
+    md: { padding: "7px 14px", fontSize: 13, minHeight: 36 },
+    lg: { padding: "10px 18px", fontSize: 14, minHeight: 44 },
   };
 
   const variantStyles: Record<string, React.CSSProperties> = {
@@ -93,7 +93,7 @@ export function Button({
         ...variantStyles[variant],
         ...style,
       }}
-      className={`hover:opacity-90 active:scale-[0.98] ${className}`}
+      className={`hover:opacity-90 active:scale-[0.98] whitespace-normal sm:whitespace-nowrap text-center ${className}`}
       {...props}
     >
       {icon && <span className="inline-flex shrink-0">{icon}</span>}
@@ -148,7 +148,7 @@ export function Badge({
     },
     navy: {
       bg: "var(--brand-navy, #162A43)",
-      color: "var(--text-primary, #FFFFFF)",
+      color: "#FFFFFF",
       border: "var(--border-strong, #162A43)",
       defaultIcon: null,
     },
@@ -177,6 +177,9 @@ export function Badge({
         border: `1px solid ${conf.border}`,
         letterSpacing: "0.2px",
         lineHeight: 1.4,
+        maxWidth: "100%",
+        flexWrap: "wrap",
+        wordBreak: "break-word",
         ...style,
       }}
       className={className}
@@ -210,12 +213,14 @@ export function Card({
         color: "var(--text-primary, #17191C)",
         border: "1px solid var(--border-subtle, #E4E1DA)",
         borderRadius: 10,
-        padding: 20,
         boxShadow: "var(--shadow-card, 0 1px 3px rgba(16, 24, 40, 0.05))",
         transition: "all 200ms cubic-bezier(0.22, 1, 0.36, 1)",
+        minWidth: 0,
+        maxWidth: "100%",
+        boxSizing: "border-box",
         ...style,
       }}
-      className={`${onClick ? "cursor-pointer hover:border-[var(--border-strong,#D1CDC4)] hover:shadow-md" : ""} ${className}`}
+      className={`p-4 sm:p-5 ${onClick ? "cursor-pointer hover:border-[var(--border-strong,#D1CDC4)] hover:shadow-md" : ""} ${className}`}
     >
       {children}
     </div>
@@ -254,10 +259,13 @@ export function WhyDisclosure({
         onClick={() => setOpen(!open)}
         style={{
           width: "100%",
-          padding: "7px 12px",
+          padding: "8px 12px",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 6,
+          textAlign: "left",
           background: "transparent",
           border: "none",
           cursor: "pointer",
@@ -266,10 +274,10 @@ export function WhyDisclosure({
           color: "var(--accent, #356AE6)",
         }}
       >
-        <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 5, minWidth: 0 }}>
           <span>💡</span> {title}
         </span>
-        <span style={{ color: "var(--text-secondary, #667085)", fontSize: 11, display: "flex", alignItems: "center", gap: 4 }}>
+        <span style={{ color: "var(--text-secondary, #667085)", fontSize: 11, display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
           {open ? "Hide" : "Explain"} {open ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
         </span>
       </button>
@@ -281,14 +289,14 @@ export function WhyDisclosure({
           {evidenceItems && evidenceItems.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 8 }}>
               {evidenceItems.map((item, idx) => (
-                <div key={idx} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11 }}>
-                  <span style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                <div key={idx} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6, fontSize: 11 }}>
+                  <span style={{ display: "flex", alignItems: "center", gap: 5, minWidth: 0 }}>
                     {item.verified ? (
-                      <CheckCircle2 size={12} color="var(--color-success, #2E7D5B)" />
+                      <CheckCircle2 size={12} className="shrink-0" color="var(--color-success, #2E7D5B)" />
                     ) : (
-                      <AlertTriangle size={12} color="var(--color-warning, #B7791F)" />
+                      <AlertTriangle size={12} className="shrink-0" color="var(--color-warning, #B7791F)" />
                     )}
-                    <span style={{ fontWeight: 500, color: "var(--text-primary, #17191C)" }}>{item.label}</span>
+                    <span style={{ fontWeight: 500, color: "var(--text-primary, #17191C)", wordBreak: "break-word" }}>{item.label}</span>
                   </span>
                   {item.source && (
                     <span style={{ color: "var(--text-muted, #98A2B3)", fontSize: 10 }}>Source: {item.source}</span>
@@ -347,6 +355,8 @@ export function EvidenceSourceTag({
       style={{
         display: "inline-flex",
         alignItems: "center",
+        flexWrap: "wrap",
+        maxWidth: "100%",
         gap: 5,
         padding: "3px 8px",
         borderRadius: 5,
@@ -357,8 +367,8 @@ export function EvidenceSourceTag({
         fontWeight: 500,
       }}
     >
-      <span style={{ color: verified ? "var(--text-secondary, #667085)" : "var(--color-warning, #B7791F)" }}>{icons[type]}</span>
-      <span>{detail}</span>
+      <span className="shrink-0" style={{ color: verified ? "var(--text-secondary, #667085)" : "var(--color-warning, #B7791F)" }}>{icons[type]}</span>
+      <span style={{ wordBreak: "break-word" }}>{detail}</span>
       {verified ? (
         <CheckCircle2 size={10} color="var(--color-success, #2E7D5B)" />
       ) : (
@@ -393,13 +403,13 @@ export function CandidateCard({
 }) {
   return (
     <Card>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 14 }}>
-        <div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
+        <div style={{ minWidth: 0 }}>
           <h4 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "var(--text-primary, #17191C)" }}>{name}</h4>
           <p style={{ margin: "2px 0 0", fontSize: 13, color: "var(--text-secondary, #667085)" }}>{role}</p>
         </div>
 
-        <div style={{ textAlign: "right" }}>
+        <div style={{ textAlign: "right", flexShrink: 0 }}>
           <div style={{ fontSize: 20, fontWeight: 700, color: "var(--accent, #356AE6)", lineHeight: 1 }}>
             {matchPercentage}%
           </div>
@@ -416,8 +426,8 @@ export function CandidateCard({
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
           {skills.slice(0, 4).map((s, idx) => (
-            <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12 }}>
-              <span style={{ color: "var(--text-primary, #17191C)", fontWeight: 500 }}>{s.name}</span>
+            <div key={idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6, fontSize: 12 }}>
+              <span style={{ color: "var(--text-primary, #17191C)", fontWeight: 500, minWidth: 0 }}>{s.name}</span>
               <Badge variant={s.status === "verified" ? "verified" : s.status === "project" ? "verified" : "limited"}>
                 {s.status === "verified" ? "Verified" : s.status === "project" ? "Project evidence" : "Limited evidence"}
               </Badge>
@@ -456,7 +466,7 @@ export function CandidateCard({
       </div>
 
       {/* Gaps & Verification footer */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 12, borderTop: "1px solid var(--border-subtle, #E4E1DA)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, paddingTop: 12, borderTop: "1px solid var(--border-subtle, #E4E1DA)" }}>
         <div style={{ fontSize: 11, color: "var(--text-secondary, #667085)" }}>
           {gapsCount > 0 ? (
             <span style={{ color: "var(--color-warning, #B7791F)", fontWeight: 600 }}>{gapsCount} open gaps</span>
@@ -490,7 +500,7 @@ export function LoadingSteps({
   currentStepIndex: number;
 }) {
   return (
-    <div style={{ padding: "20px 24px", background: "var(--bg-card, #FFFFFF)", borderRadius: 10, border: "1px solid var(--border-subtle, #E4E1DA)", maxWidth: 460, margin: "0 auto" }}>
+    <div style={{ padding: "18px 20px", background: "var(--bg-card, #FFFFFF)", borderRadius: 10, border: "1px solid var(--border-subtle, #E4E1DA)", width: "100%", maxWidth: 460, boxSizing: "border-box", margin: "0 auto" }}>
       <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary, #162A43)", marginBottom: 14 }}>
         Intelligence Pipeline Processing
       </div>
@@ -554,11 +564,13 @@ export function EmptyState({
     <div
       style={{
         textAlign: "center",
-        padding: "48px 24px",
+        padding: "36px 20px",
         background: "var(--bg-card, #FFFFFF)",
         border: "1px dashed var(--border-subtle, #E4E1DA)",
         borderRadius: 10,
+        width: "100%",
         maxWidth: 520,
+        boxSizing: "border-box",
         margin: "0 auto",
       }}
     >

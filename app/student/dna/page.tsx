@@ -757,7 +757,7 @@ export default function StudentDNAPage() {
             </div>
 
             {/* Two-Column Section Status Breakdown */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 18 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 18 }}>
               {/* Completed Sections */}
               <div style={{ background: "#F9FDF9", border: "1px solid #C8E4D3", borderRadius: 8, padding: "18px 20px" }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: "#2E7D5B", textTransform: "uppercase", marginBottom: 12, display: "flex", alignItems: "center", gap: 6 }}>
@@ -1093,12 +1093,12 @@ export default function StudentDNAPage() {
 
             {/* THREE COLUMNS: STRONGEST, GROWING, NEEDS ATTENTION */}
             <div>
-              <div style={{ fontSize: 15, fontWeight: 600, color: "#162A43", marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <div style={{ fontSize: 15, fontWeight: 600, color: "#162A43", marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
                 <span>SKILL CAPABILITY CLUSTERS</span>
                 <span style={{ fontSize: 12, fontWeight: 400, color: "#667085" }}>Click "Why?" on any skill to inspect factual proof</span>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 16 }}>
                 {/* 1. STRONGEST */}
                 <div
                   style={{
@@ -2630,7 +2630,7 @@ export default function StudentDNAPage() {
                   }
 
                   return (
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: 16 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 16 }}>
                       {list.map((item) => {
                         const opp = item.opportunity;
                         const ev = item.evaluation;
@@ -2918,9 +2918,11 @@ export default function StudentDNAPage() {
               backgroundColor: "#FFFFFF",
               border: "1px solid #E4E1DA",
               borderRadius: 12,
-              maxWidth: 540,
+              maxWidth: "min(540px, calc(100vw - 24px))",
+              maxHeight: "90dvh",
+              overflowY: "auto",
               width: "100%",
-              padding: "24px 28px",
+              padding: "20px",
               boxShadow: "0 16px 32px rgba(22, 42, 67, 0.12)",
               display: "flex",
               flexDirection: "column",
@@ -3230,9 +3232,11 @@ export default function StudentDNAPage() {
               backgroundColor: "#FFFFFF",
               border: "1px solid #E4E1DA",
               borderRadius: 12,
-              maxWidth: 540,
+              maxWidth: "min(540px, calc(100vw - 24px))",
+              maxHeight: "90dvh",
+              overflowY: "auto",
               width: "100%",
-              padding: "24px 28px",
+              padding: "20px",
               boxShadow: "0 16px 32px rgba(22, 42, 67, 0.12)",
               display: "flex",
               flexDirection: "column",

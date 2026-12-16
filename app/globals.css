@@ -147,8 +147,11 @@ body {
   color: var(--text-primary);
   font-family: var(--font-inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
   overflow-x: hidden;
-  max-width: 100vw;
+  overflow-x: clip;
+  max-width: 100%;
   width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -159,7 +162,8 @@ body {
 
 html {
   overflow-x: hidden;
-  max-width: 100vw;
+  overflow-x: clip;
+  max-width: 100%;
   width: 100%;
   -webkit-text-size-adjust: 100%;
 }
@@ -599,4 +603,212 @@ div:has(> svg[viewBox="0 0 180 180"]),
 div[class*="nextjs-dev-overlay"],
 button[aria-label="Open Next.js DevTools"] {
   display: none !important;
+}
+
+/* WCAG 2.2 AA Keyboard Accessibility & Focus Indicators */
+.skip-to-content {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 100;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: #6D28D9;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.skip-to-content:focus {
+  left: 12px;
+}
+
+:focus-visible {
+  outline: 2px solid #6D28D9;
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Responsive UI/UX System & Viewport Safety Foundations
+   ========================================================================== */
+
+/* Prevent unbroken code, images, videos, SVGs, or grid children from blowing out containers */
+img, video, canvas, iframe {
+  max-width: 100%;
+}
+
+svg:not(.recharts-surface) {
+  max-width: 100%;
+}
+
+pre {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Reusable Responsive Layout Primitives */
+.cognalyze-container {
+  width: 100%;
+  max-width: 1280px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: clamp(12px, 3vw, 32px);
+  padding-right: clamp(12px, 3vw, 32px);
+}
+
+.cognalyze-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cognalyze-scroll-x {
+  display: flex;
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.cognalyze-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+.cognalyze-modal-dialog {
+  width: 100%;
+  max-width: min(640px, calc(100vw - 24px));
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+
+.cognalyze-grid-safe > *,
+.cognalyze-split > * {
+  min-width: 0;
+}
+
+.cognalyze-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+@media (min-width: 768px) {
+  .cognalyze-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cognalyze-grid-3 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+@media (min-width: 640px) {
+  .cognalyze-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .cognalyze-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Global Grid & Split-View Cascade Safeguards for Tablet & Mobile */
+@media (max-width: 1023px) {
+  /* Collapse multi-pane IDE / Interview / Recruiter Split Sidebars cleanly on Tablet & Mobile */
+  [style*="grid-template-columns: 320px 1fr"],
+  [style*="grid-template-columns: 340px 1fr"],
+  [style*="grid-template-columns: 400px 1fr"],
+  [style*="grid-template-columns: 1fr 380px"],
+  [style*="grid-template-columns: 1fr 340px"],
+  [style*="grid-template-columns: 1fr 300px"],
+  [style*="grid-template-columns: 1fr 280px"],
+  [style*="grid-template-columns: 210px 1fr 205px"],
+  [style*="grid-template-columns: 230px 1fr 240px"],
+  [style*="grid-template-columns: 240px 1fr 340px"],
+  [style*="grid-template-columns: minmax(260px, 320px) 1fr"],
+  [style*="grid-template-columns: minmax(340px, 1fr)"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+    height: auto !important;
+  }
+
+  /* Release sticky fixed heights when split-pane stacks vertically */
+  [style*="grid-template-columns: 320px 1fr"] > *,
+  [style*="grid-template-columns: 400px 1fr"] > *,
+  [style*="grid-template-columns: minmax(340px, 1fr)"] > * {
+    position: static !important;
+    height: auto !important;
+    max-height: none !important;
+    min-width: 0 !important;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Gracefully stack rigid inline 2/3/4/5/6-column grids on Smartphones unless explicitly kept */
+  [style*="grid-template-columns: 1fr 1fr"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: 1fr 1.2fr"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: 1.2fr 1fr"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: 1.2fr 0.8fr"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: 1.15fr 1fr"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: 1.1fr 1.3fr"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: 1.3fr 1fr"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: 1.4fr 1fr"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: 1.6fr 1fr"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: 1fr 2fr"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: 1fr 1fr 1fr"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(2,"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(3,"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(4,"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(5,"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(6,"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: 140px 1fr"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(auto-fit, minmax(280px"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(auto-fit, minmax(300px"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(auto-fit, minmax(310px"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(auto-fit, minmax(320px"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(auto-fit, minmax(340px"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(auto-fit, minmax(350px"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(auto-fit, minmax(360px"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(auto-fit, minmax(420px"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(auto-fit, minmax(460px"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(auto-fit, minmax(480px"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(auto-fill, minmax(280px"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(auto-fill, minmax(300px"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(auto-fill, minmax(320px"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(auto-fill, minmax(340px"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(auto-fill, minmax(350px"]:not(.cognalyze-keep-grid),
+  [style*="grid-template-columns: repeat(auto-fill, minmax(360px"]:not(.cognalyze-keep-grid) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  /* Guarantee all children of stacked grids can shrink to container width */
+  [style*="display: grid"] > * {
+    min-width: 0;
+  }
+
+  /* Reclaim excessive horizontal padding on phone main containers */
+  main[style*="padding: 32px"],
+  main[style*="padding: 24px"],
+  section[style*="padding: 32px"] {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+
+  /* Ensure centered fixed modal dialogs stay strictly inside viewport bounds (exclude edge drawers) */
+  [style*="position: fixed"][style*="inset: 0"] > div:not([style*="bottom: 0"]):not([style*="height: 100"]) {
+    max-width: min(100%, calc(100vw - 20px)) !important;
+    max-height: 90dvh !important;
+    overflow-y: auto !important;
+  }
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

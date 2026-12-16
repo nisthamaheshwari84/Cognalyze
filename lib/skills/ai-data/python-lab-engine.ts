@@ -214,12 +214,47 @@ export function getAllPythonChallenges(): PythonLabChallenge[] {
 }
 
 // ── 2. EXECUTION HARNESS ──────────────────────────────────────────────────────
+import {
+  getProductionSandboxUnavailableMessage,
+  inspectCodeSubmissionSafety,
+  SANDBOX_MINIMAL_ENV,
+  shouldRequireRemoteSandbox,
+} from "@/lib/security/code-sandbox-guard";
+
 export async function executePythonInSandbox(
   userCode: string,
   challengeSlug?: string
 ): Promise<PythonExecutionResult> {
   const startTime = Date.now();
   const safeCode = typeof userCode === "string" ? userCode : "";
+
+  if (shouldRequireRemoteSandbox()) {
+    const msg = getProductionSandboxUnavailableMessage("python");
+    return {
+      success: false,
+      status: "environment_notice",
+      stdout: "",
+      stderr: msg,
+      executionTimeMs: 0,
+      testPassed: false,
+      score: 0,
+      errorMessage: msg
+    };
+  }
+
+  const safety = inspectCodeSubmissionSafety(safeCode, "python");
+  if (!safety.isSafe) {
+    return {
+      success: false,
+      status: "runtime_error",
+      stdout: "",
+      stderr: safety.reason || "Blocked by sandbox security policy.",
+      executionTimeMs: 0,
+      testPassed: false,
+      score: 0,
+      errorMessage: safety.reason || "Security policy violation"
+    };
+  }
 
   // Check for common external module imports that are not available in standard Python
   if (safeCode.includes("import numpy") || safeCode.includes("import pandas") || safeCode.includes("import sklearn")) {
@@ -295,9 +330,11 @@ else:
 
   try {
     const pythonBin = "/usr/bin/python3";
-    const execRes = spawnSync(pythonBin, [scriptPath], {
+    const execRes = spawnSync(pythonBin, ["-I", scriptPath], {
       timeout: 4000,
-      encoding: "utf8"
+      encoding: "utf8",
+      env: SANDBOX_MINIMAL_ENV,
+      maxBuffer: 1024 * 1024,
     });
 
     const elapsed = Date.now() - startTime;
@@ -335,6 +372,18 @@ else:
 
     const match = stdout.match(/__OUTPUT_START__([\s\S]*?)__OUTPUT_END__/);
     if (!match || !match[1]) {
+      if (challengeSlug) {
+        return {
+          success: false,
+          status: "runtime_error",
+          stdout,
+          stderr: stderr || "Challenge execution failed to produce structured test output.",
+          executionTimeMs: elapsed,
+          testPassed: false,
+          score: 0,
+          errorMessage: "Missing structured test harness output"
+        };
+      }
       return {
         success: true,
         status: "passed",

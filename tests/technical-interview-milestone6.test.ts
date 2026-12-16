@@ -17,6 +17,9 @@ import {
 import { Milestone5FinalReport } from "@/lib/interview/final-report-generator";
 import { POST as decisionHandler } from "@/app/api/recruiter/decision/route";
 import { POST as compareHandler } from "@/app/api/recruiter/compare/route";
+import { createSession } from "@/lib/auth/store";
+
+const RECRUITER_TEST_COOKIE = `cognalyze_session=${createSession("u-recruiter-demo-001", "recruiter").token}`;
 
 test("Milestone 6 Master Engineering Suite: Recruiter Decision Room & Enterprise Hiring Dossier", async (t) => {
 
@@ -245,7 +248,7 @@ test("Milestone 6 Master Engineering Suite: Recruiter Decision Room & Enterprise
     // Attempting to reject a candidate whose AI recommendation is HIRE without sufficient override reason
     const req = new Request("http://localhost:3000/api/recruiter/decision", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", cookie: RECRUITER_TEST_COOKIE },
       body: JSON.stringify({
         candidateId: "cand_test_06",
         roleId: "role_test_06",
@@ -268,7 +271,7 @@ test("Milestone 6 Master Engineering Suite: Recruiter Decision Room & Enterprise
 
     const req = new Request("http://localhost:3000/api/recruiter/decision", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", cookie: RECRUITER_TEST_COOKIE },
       body: JSON.stringify({
         candidateId: "cand-vikram",
         roleId: "role-ml-platform",
@@ -471,7 +474,7 @@ test("Milestone 6 Master Engineering Suite: Recruiter Decision Room & Enterprise
   await t.test("AC-M6-12: Multi-Tenant Organization Isolation rejects cross-org compare request with empty or filtered list", async () => {
     const req = new Request("http://localhost:3000/api/recruiter/compare", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", cookie: RECRUITER_TEST_COOKIE },
       body: JSON.stringify({
         roleId: "role_org_a",
         candidates: [] // Empty candidate list triggers bad request

@@ -549,7 +549,7 @@ export function updateTopicMasteryRecord(
         candidate_id: candidateId,
         domain_slug: "ai_data_topic_mastery",
         resource_id: resolved,
-        score: merged.assessmentScore ?? (merged.status === "mastered_verified" ? 100 : 50),
+        score: merged.assessmentScore ?? (merged.status === "mastered_verified" ? 100 : merged.status === "assessment_passed" ? 80 : 0),
         details: merged,
         completed_at: merged.lastUpdatedAt,
       });

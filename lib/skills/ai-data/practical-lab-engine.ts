@@ -334,16 +334,20 @@ export async function evaluatePracticalLabSubmission(params: {
 
   // 3. Python Lab real assertion evaluation
   const fnName = lab.entryFunction || "process_batch_records";
+  const safeFn = /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(fnName) ? fnName : "process_batch_records";
   const cases = lab.testCases || [];
   const harness = `${params.submissionText}
 
 import json
 _cases = json.loads(${JSON.stringify(JSON.stringify(cases))})
 _out = []
-if ${JSON.stringify(fnName)} not in globals():
+try:
+    _fn = ${safeFn}
+except NameError:
+    _fn = None
+if not callable(_fn):
     print("__LAB_MISSING_FN__")
 else:
-    _fn = globals()[${JSON.stringify(fnName)}]
     for tc in _cases:
         try:
             actual = _fn(*tc["args"])

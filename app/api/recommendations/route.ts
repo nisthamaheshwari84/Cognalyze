@@ -62,12 +62,16 @@ export async function GET(req: NextRequest) {
   try {
     const auth = await getAuthenticatedContext(req);
     const { searchParams } = new URL(req.url);
-    const isDemo = process.env.NODE_ENV !== "production" && (searchParams.get("candidateId") === "student-demo" || req.headers.get("x-cognalyze-demo") === "true");
     const queryCandidateId = searchParams.get("candidateId");
+
+    // Derive identity strictly from authenticated session when logged in (ignoring client ?candidateId= tampering).
+    // When unauthenticated, allow demo/test identity only outside production.
+    const isDemo = process.env.NODE_ENV !== "production" && (queryCandidateId === "student-demo" || req.headers.get("x-cognalyze-demo") === "true");
+    const allowTestCandidateId = process.env.NODE_ENV !== "production" && queryCandidateId && queryCandidateId !== "null" && queryCandidateId !== "undefined" ? queryCandidateId : null;
 
     const candidateId = auth?.user?.id
       ? auth.user.id
-      : (queryCandidateId && queryCandidateId !== "null" && queryCandidateId !== "undefined" ? queryCandidateId : null) || (isDemo ? "student-demo" : null);
+      : allowTestCandidateId || (isDemo ? "student-demo" : null);
 
     const limitParam = searchParams.get("limit");
     const limit = limitParam && limitParam !== "all" ? parseInt(limitParam, 10) : undefined;

@@ -1,10 +1,17 @@
 import { NextResponse } from "next/server";
 import { updateLeaderboardPreference } from "@/lib/dsa-store";
+import { requireStudentOwnership } from "@/lib/auth/server";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { studentId = "student-demo", isOptedIn, displayHandle } = body;
+    const access = await requireStudentOwnership(req, body.studentId, {
+      allowTestBypassWithoutCookie: true,
+    });
+    if (!access.ok) return access.response;
+    const studentId = access.studentId;
+    const { isOptedIn, displayHandle } = body;
 
     if (typeof isOptedIn !== "boolean") {
       return NextResponse.json({ error: "Missing boolean isOptedIn flag" }, { status: 400 });

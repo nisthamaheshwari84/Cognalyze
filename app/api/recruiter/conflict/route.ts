@@ -1,14 +1,19 @@
 import { NextResponse } from "next/server";
+import { requireRecruiterAuth, isEntityOwnedByRecruiterOrg } from "@/lib/auth/server";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 import { getCandidateById, getRoleById, updateCandidateStage } from "@/lib/recruiter-store";
 import { buildEvidenceGraph } from "@/lib/ai/evidence-graph";
 import { detectConflicts } from "@/lib/ai/conflict-detector";
 
 export async function POST(req: Request) {
   try {
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
     const { candidateId, roleId } = await req.json();
 
     if (!candidateId || !roleId) {
-      return NextResponse.json({ success: false, error: "candidateId and roleId are required" }, { status: 400 });
+      return NextResponse.json({ success: false, error: "candidateId and roleId are required" }, { status: 400, headers: DNA_NO_STORE_HEADERS });
     }
 
     const [candidate, role] = await Promise.all([
@@ -16,8 +21,8 @@ export async function POST(req: Request) {
       getRoleById(roleId)
     ]);
 
-    if (!candidate || !role) {
-      return NextResponse.json({ success: false, error: "Candidate or Role not found" }, { status: 404 });
+    if (!candidate || !role || !isEntityOwnedByRecruiterOrg(candidate, authCheck.auth)) {
+      return NextResponse.json({ success: false, error: "Candidate or Role not found" }, { status: 404, headers: DNA_NO_STORE_HEADERS });
     }
 
     const { candidateDNA } = buildEvidenceGraph(

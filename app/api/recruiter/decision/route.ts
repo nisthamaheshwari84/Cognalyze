@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { requireRecruiterAuth, getRecruiterOrgId } from "@/lib/auth/server";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
+import { safeErrorResponse } from "@/lib/security/http-hardening";
 import { getCandidateById, getRoleById, getAllRoles, updateCandidateStage } from "@/lib/recruiter-store";
 import { buildEvidenceGraph } from "@/lib/ai/evidence-graph";
 import { generateWorkSampleTask } from "@/lib/ai/work-sample";
@@ -8,6 +11,9 @@ import { validateAndLogRecruiterDecision } from "@/lib/recruiter/decision-room-e
 
 export async function POST(req: Request) {
   try {
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
     const {
       candidateId,
       roleId,
@@ -16,11 +22,11 @@ export async function POST(req: Request) {
       isOverride,
       overrideReason,
       aiRecommendation,
-      organizationId = "org_cognalyze_demo",
       customTargetRequirementId,
-      decidedBy = "Hiring Committee",
       citedEvidenceIds = []
     } = await req.json();
+    const organizationId = getRecruiterOrgId(authCheck.auth) || "org_cognalyze_demo";
+    const decidedBy = authCheck.auth.user.id || authCheck.auth.user.email || "Hiring Committee";
 
     if (!candidateId || !roleId || !verdict) {
       return NextResponse.json({ success: false, error: "candidateId, roleId, and verdict are required" }, { status: 400 });

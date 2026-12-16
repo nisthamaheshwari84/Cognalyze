@@ -12,6 +12,9 @@ export default function StudentSignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [confirmMinimumAge, setConfirmMinimumAge] = useState(false);
+  const [acceptLegalTerms, setAcceptLegalTerms] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [oauthLoading, setOauthLoading] = useState<string | null>(null);
@@ -44,6 +47,16 @@ export default function StudentSignupPage() {
       return;
     }
 
+    if (!confirmMinimumAge) {
+      setError("Please confirm you are at least 18 years old to register.");
+      return;
+    }
+
+    if (!acceptLegalTerms) {
+      setError("Please accept the Terms of Service and Privacy Policy to continue.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -55,7 +68,10 @@ export default function StudentSignupPage() {
           email,
           password,
           confirmPassword,
-          accountType: "student"
+          accountType: "student",
+          confirmMinimumAge,
+          acceptLegalTerms,
+          marketingOptIn
         })
       });
 
@@ -466,6 +482,53 @@ export default function StudentSignupPage() {
                   }}
                   className="w-full px-3.5 py-2.5 rounded-lg border placeholder-slate-400 text-sm focus:outline-none focus:border-[#356AE6] transition-colors"
                 />
+              </div>
+
+              {/* Required Age Eligibility & Separate Privacy/Terms Acknowledgement */}
+              <div className="space-y-2.5 pt-2 text-xs text-slate-700">
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    id="student-confirm-age"
+                    type="checkbox"
+                    checked={confirmMinimumAge}
+                    onChange={(e) => setConfirmMinimumAge(e.target.checked)}
+                    required
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#6D28D9] focus:ring-[#6D28D9]"
+                  />
+                  <span>
+                    I confirm that I am <strong>18 years of age or older</strong> and eligible to create a personal account under applicable data protection rules.
+                  </span>
+                </label>
+
+                <label className="flex items-start gap-2.5 cursor-pointer">
+                  <input
+                    id="student-accept-terms"
+                    type="checkbox"
+                    checked={acceptLegalTerms}
+                    onChange={(e) => setAcceptLegalTerms(e.target.checked)}
+                    required
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#6D28D9] focus:ring-[#6D28D9]"
+                  />
+                  <span>
+                    I have read and agree to the{" "}
+                    <Link href="/terms" className="text-[#6D28D9] underline font-semibold">Terms of Service</Link>{" "}
+                    and{" "}
+                    <Link href="/privacy" className="text-[#6D28D9] underline font-semibold">Privacy Policy</Link>.
+                  </span>
+                </label>
+
+                <label className="flex items-start gap-2.5 cursor-pointer text-slate-600">
+                  <input
+                    id="student-marketing-optin"
+                    type="checkbox"
+                    checked={marketingOptIn}
+                    onChange={(e) => setMarketingOptIn(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#6D28D9] focus:ring-[#6D28D9]"
+                  />
+                  <span>
+                    (Optional) Send me product updates and curated opportunity digests. Essential account verification & security emails are sent regardless.
+                  </span>
+                </label>
               </div>
 
               <div className="pt-2 flex gap-2">

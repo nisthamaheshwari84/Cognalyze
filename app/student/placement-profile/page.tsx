@@ -971,7 +971,7 @@ export default function StudentPlacementProfilePage() {
                 </button>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 16 }}>
                 {opportunities.slice(0, 3).map((match) => (
                   <div
                     key={match.opportunity.id}
@@ -1057,7 +1057,7 @@ export default function StudentPlacementProfilePage() {
         {/* ══════════════════════════════════════════════════════════ */}
         {activeTab === "identity" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(480px, 1fr))", gap: 24 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 24 }}>
               {/* Academic Context Card */}
               <div
                 style={{
@@ -1513,7 +1513,7 @@ export default function StudentPlacementProfilePage() {
                 </button>
               </div>
             ) : (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))", gap: 16 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))", gap: 16 }}>
                 {proofPortfolio.map((proof) => (
                   <div
                     key={proof.id}
@@ -2236,7 +2236,7 @@ export default function StudentPlacementProfilePage() {
                 </button>
               </div>
             ) : (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))", gap: 16 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))", gap: 16 }}>
                 {offers.map((offer) => (
                   <div
                     key={offer.id}

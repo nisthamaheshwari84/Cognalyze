@@ -1,27 +1,32 @@
 import { NextResponse } from "next/server";
+import { requireRecruiterAuth, isEntityOwnedByRecruiterOrg } from "@/lib/auth/server";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 import { getCandidateById, getRoleById } from "@/lib/recruiter-store";
 import { buildDecisionRoomDossier, DecisionRoomDossier } from "@/lib/decision-room/decision-engine";
 
 export async function POST(req: Request) {
   try {
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
     const { roleId, candidateIds } = await req.json();
 
     if (!roleId || !Array.isArray(candidateIds) || candidateIds.length === 0) {
       return NextResponse.json(
         { success: false, error: "roleId and an array of candidateIds are required" },
-        { status: 400 }
+        { status: 400, headers: DNA_NO_STORE_HEADERS }
       );
     }
 
     const role = await getRoleById(roleId);
-    if (!role) {
-      return NextResponse.json({ success: false, error: "Role not found" }, { status: 404 });
+    if (!role || !isEntityOwnedByRecruiterOrg(role as any, authCheck.auth)) {
+      return NextResponse.json({ success: false, error: "Role not found" }, { status: 404, headers: DNA_NO_STORE_HEADERS });
     }
 
     const candidateDossiers: DecisionRoomDossier[] = [];
     for (const cId of candidateIds.slice(0, 4)) {
       const cand = await getCandidateById(cId);
-      if (cand) {
+      if (cand && isEntityOwnedByRecruiterOrg(cand, authCheck.auth)) {
         const isDemo = cand.id.startsWith("cand-vikram") || cand.id.startsWith("cand-ananya");
         const dossier = buildDecisionRoomDossier(cand, role, isDemo);
         candidateDossiers.push(dossier);

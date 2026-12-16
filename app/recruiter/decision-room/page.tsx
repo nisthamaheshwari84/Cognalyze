@@ -520,17 +520,17 @@ export default function RecruiterDecisionRoomPage() {
           </div>
 
           {/* Quick Highlights Strip */}
-          <div style={{ marginTop: 14, background: "#FAF9F6", padding: "10px 14px", borderRadius: 7, border: "1px solid var(--border-subtle)", display: "flex", flexWrap: "wrap", gap: 16, fontSize: 12 }}>
-            <div style={{ flex: 1, minWidth: 260 }}>
+          <div style={{ marginTop: 14, background: "#FAF9F6", padding: "10px 14px", borderRadius: 7, border: "1px solid var(--border-subtle)", display: "flex", flexWrap: "wrap", gap: 14, fontSize: 12 }}>
+            <div style={{ flex: "1 1 220px", minWidth: 0 }}>
               <span style={{ color: "var(--color-success)", fontWeight: 700 }}>✓ Strongest Evidence:</span>{" "}
               <span style={{ color: "var(--text-primary)" }}>{dossier.topHighlights.strongestVerifiedEvidence}</span>
             </div>
-            <div style={{ flex: 1, minWidth: 260 }}>
+            <div style={{ flex: "1 1 220px", minWidth: 0 }}>
               <span style={{ color: "var(--color-warning)", fontWeight: 700 }}>⚠ Verification Gap:</span>{" "}
               <span style={{ color: "var(--text-primary)" }}>{dossier.topHighlights.biggestVerificationGap}</span>
             </div>
             {dossier.topHighlights.importantConflict && (
-              <div style={{ flex: 1, minWidth: 260 }}>
+              <div style={{ flex: "1 1 220px", minWidth: 0 }}>
                 <span style={{ color: "var(--color-error)", fontWeight: 700 }}>⚠️ Discrepancy:</span>{" "}
                 <span style={{ color: "var(--color-error)" }}>{dossier.topHighlights.importantConflict}</span>
               </div>
@@ -620,7 +620,7 @@ export default function RecruiterDecisionRoomPage() {
                     Needs Your Attention ({dossier.needsAttention.length} Items Requiring Human Judgment)
                   </h3>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 12 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: 12 }}>
                   {dossier.needsAttention.map((item, idx) => (
                     <div
                       key={idx}
@@ -650,7 +650,7 @@ export default function RecruiterDecisionRoomPage() {
             )}
 
             {/* 3. Professional Profile & Evidence Timeline */}
-            <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 16 }}>
+            <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-4">
               {/* Left: Summary & Experience */}
               <div style={{ background: "var(--surface)", borderRadius: 10, border: "1px solid var(--border-subtle)", padding: 20, boxShadow: "var(--shadow-subtle)" }}>
                 <h3 style={{ fontSize: 15, fontWeight: 700, margin: "0 0 10px", color: "var(--brand-navy)" }}>Professional Profile</h3>
@@ -1574,11 +1574,11 @@ export default function RecruiterDecisionRoomPage() {
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, textAlign: "left" }}>
                     <thead>
                       <tr style={{ background: "var(--bg-hover)", borderBottom: "2px solid var(--border-subtle)" }}>
-                        <th style={{ padding: "12px 16px", width: 280, color: "var(--text-secondary)", fontWeight: 700, textTransform: "uppercase", fontSize: 11 }}>
+                        <th className="sticky left-0 z-10 bg-[var(--bg-hover)]" style={{ padding: "12px 14px", minWidth: 165, width: 220, color: "var(--text-secondary)", fontWeight: 700, textTransform: "uppercase", fontSize: 11 }}>
                           Role Requirement
                         </th>
                         {comparisonData.candidates.map((c: any) => (
-                          <th key={c.id} style={{ padding: "12px 16px", color: "var(--brand-navy)", minWidth: 220 }}>
+                          <th key={c.id} style={{ padding: "12px 14px", color: "var(--brand-navy)", minWidth: 185 }}>
                             <div style={{ fontSize: 14, fontWeight: 700 }}>{c.name}</div>
                             <div style={{ fontSize: 11, color: "var(--brand-cobalt)", marginTop: 2 }}>
                               Stage: {c.currentStage}

@@ -336,7 +336,7 @@ export function DsaMentorDrawer({
             >
               {m.imagePreview && (
                 <div style={{ marginBottom: 8, borderRadius: 8, overflow: "hidden", maxHeight: 180 }}>
-                  <img src={m.imagePreview} alt="Attached Diagram" style={{ width: "100%", objectFit: "cover" }} />
+                  <img src={m.imagePreview} alt="Problem diagram uploaded to DSA mentor chat" style={{ width: "100%", objectFit: "cover" }} />
                 </div>
               )}
               <MarkdownRenderer content={m.text} isDark={true} />
@@ -405,7 +405,7 @@ export function DsaMentorDrawer({
       {attachedImage && (
         <div style={{ padding: "0 20px 8px 20px", display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ position: "relative", width: 50, height: 50, borderRadius: 6, overflow: "hidden", border: "1px solid #38BDF8" }}>
-            <img src={attachedImage} alt="Attachment" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            <img src={attachedImage} alt="Preview of image attached to DSA mentor question" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             <button
               onClick={() => setAttachedImage(null)}
               style={{ position: "absolute", top: 0, right: 0, background: "rgba(0,0,0,0.6)", color: "#FFF", border: "none", cursor: "pointer", padding: 2 }}

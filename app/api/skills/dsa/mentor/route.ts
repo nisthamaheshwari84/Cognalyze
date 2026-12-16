@@ -12,14 +12,22 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { executeDsaMentorTurn } from "@/lib/skills/dsa-mentor-service";
-import { getAuthenticatedContext } from "@/lib/auth/server";
+import { requireStudentOwnership } from "@/lib/auth/server";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
+import { isTestRuntime } from "@/lib/env";
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await getAuthenticatedContext(req);
     const body = await req.json();
+    const requestedId = body.studentId || (isTestRuntime() ? "student-demo" : null);
+    const access = await requireStudentOwnership(req, requestedId, {
+      allowTestBypassWithoutCookie: true,
+    });
+    if (!access.ok) return access.response;
+    const studentId = access.studentId;
 
-    const studentId = auth?.user?.id || (body.studentId === "student-demo" ? "student-demo" : body.studentId || "guest");
+    const limited = enforceApiRateLimit(req, "dsa-mentor-post", 20, 60, studentId);
+    if (limited) return limited;
     const {
       message = "",
       code = "",

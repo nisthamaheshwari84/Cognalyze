@@ -1,13 +1,18 @@
 import { NextResponse } from "next/server";
+import { requireRecruiterAuth, isEntityOwnedByRecruiterOrg } from "@/lib/auth/server";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 import { getCandidateById, getRoleById } from "@/lib/recruiter-store";
 import { buildEvidenceGraph } from "@/lib/ai/evidence-graph";
 import { computeRoleCandidateMatch, generateMinimumProofPlan } from "@/lib/ai/minimum-proof";
 
 export async function POST(req: Request) {
   try {
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
     const { candidateId, roleId } = await req.json();
     if (!candidateId || !roleId) {
-      return NextResponse.json({ success: false, error: "candidateId and roleId are required" }, { status: 400 });
+      return NextResponse.json({ success: false, error: "candidateId and roleId are required" }, { status: 400, headers: DNA_NO_STORE_HEADERS });
     }
 
     const [candidate, role] = await Promise.all([
@@ -15,11 +20,11 @@ export async function POST(req: Request) {
       getRoleById(roleId)
     ]);
 
-    if (!candidate) {
-      return NextResponse.json({ success: false, error: "Candidate not found" }, { status: 404 });
+    if (!candidate || !isEntityOwnedByRecruiterOrg(candidate, authCheck.auth)) {
+      return NextResponse.json({ success: false, error: "Candidate not found" }, { status: 404, headers: DNA_NO_STORE_HEADERS });
     }
-    if (!role) {
-      return NextResponse.json({ success: false, error: "Role not found" }, { status: 404 });
+    if (!role || !isEntityOwnedByRecruiterOrg(role as any, authCheck.auth)) {
+      return NextResponse.json({ success: false, error: "Role not found" }, { status: 404, headers: DNA_NO_STORE_HEADERS });
     }
 
     const { candidateDNA } = buildEvidenceGraph(

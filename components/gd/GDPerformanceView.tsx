@@ -349,7 +349,7 @@ export default function GDPerformanceView({
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke={T.border} />
-                    <XAxis dataKey="label" tick={{ fill: T.textMuted, fontSize: 11 }} />
+                    <XAxis dataKey="label" interval="preserveStartEnd" minTickGap={18} tick={{ fill: T.textMuted, fontSize: 11 }} />
                     <YAxis domain={[0, 100]} tick={{ fill: T.textMuted, fontSize: 11 }} />
                     <Tooltip
                       contentStyle={{
@@ -421,15 +421,16 @@ export default function GDPerformanceView({
                     <BarChart
                       data={assessedDimensionsChartData}
                       layout="vertical"
-                      margin={{ top: 4, right: 16, left: 10, bottom: 0 }}
+                      margin={{ top: 4, right: 12, left: 2, bottom: 0 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" stroke={T.border} />
                       <XAxis type="number" domain={[0, 100]} tick={{ fill: T.textMuted, fontSize: 11 }} />
                       <YAxis
                         dataKey="name"
                         type="category"
-                        width={82}
-                        tick={{ fill: T.textSecondary, fontSize: 11 }}
+                        width={76}
+                        tick={{ fill: T.textSecondary, fontSize: 10.5 }}
+                        tickFormatter={(val: string) => (val.length > 11 ? `${val.slice(0, 10)}…` : val)}
                       />
                       <Tooltip
                         contentStyle={{

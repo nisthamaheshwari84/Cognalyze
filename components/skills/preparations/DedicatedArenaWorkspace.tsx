@@ -1145,8 +1145,8 @@ export default function DedicatedArenaWorkspace({ arenaSlug }: Props) {
                 </div>
 
                 <div style={{ fontSize: 12, fontWeight: 800, color: "#162A43", marginBottom: 6 }}>Architecture &amp; Components</div>
-                <div style={{ border: "1px solid #E4E1DA", borderRadius: 6, overflow: "hidden", marginBottom: 14 }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+                <div style={{ border: "1px solid #E4E1DA", borderRadius: 6, overflowX: "auto", marginBottom: 14 }}>
+                  <table style={{ width: "100%", minWidth: 460, borderCollapse: "collapse", fontSize: 11 }}>
                     <thead>
                       <tr style={{ background: "#F8FAFC", textAlign: "left", color: "#475569" }}>
                         <th style={{ padding: "8px 12px", borderBottom: "1px solid #E4E1DA" }}>Component</th>

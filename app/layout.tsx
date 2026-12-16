@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import PwaProvider from "@/components/PwaProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import CookieConsentBanner from "@/components/privacy/CookieConsentBanner";
 
 // Offline/sandboxed resilient font definition preserving the existing typography cascade
 const inter = {
@@ -9,9 +10,15 @@ const inter = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
-  title: "Cognalyze • Evidence-First Career & Hiring Intelligence",
-  description: "Evidence before decisions. Connect resumes, projects, GitHub activity, skills, and verified evidence into one hiring intelligence layer.",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://cognalyze-gules.vercel.app"),
+  title: {
+    default: "Cognalyze | Career & Hiring Intelligence",
+    template: "%s | Cognalyze",
+  },
+  description: "Evidence before decisions. Connect resumes, projects, GitHub activity, skills, and verified evidence into one career and hiring intelligence layer.",
+  alternates: {
+    canonical: "/",
+  },
   applicationName: "Cognalyze",
   manifest: "/manifest.json",
   appleWebApp: {
@@ -97,8 +104,12 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col font-sans" style={{ margin: 0, padding: 0 }}>
+        <a href="#main-content" className="skip-to-content">
+          Skip to main content
+        </a>
         <ThemeProvider>
           <PwaProvider>{children}</PwaProvider>
+          <CookieConsentBanner />
         </ThemeProvider>
       </body>
     </html>

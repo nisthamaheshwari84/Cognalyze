@@ -13,6 +13,12 @@ import {
   createRecruiterProfile
 } from "@/lib/auth/store";
 import { supabase } from "@/lib/supabase";
+import {
+  createPendingVerificationToken,
+  enforceApiRateLimit,
+  getAuthCookieOptions,
+  safeErrorResponse,
+} from "@/lib/security/http-hardening";
 
 export async function POST(req: NextRequest) {
   try {
@@ -28,17 +34,11 @@ export async function POST(req: NextRequest) {
 
     const normalizedEmail = email.toLowerCase().trim();
 
-    // 1. Rate Limit Checks (5 attempts per 15 minutes per email)
-    const rateLimit = checkRateLimit(`login:${normalizedEmail}`, 5, 15 * 60);
-    if (!rateLimit.allowed) {
-      return NextResponse.json(
-        {
-          error: `Too many attempts. Please try again in ${Math.ceil(rateLimit.retryAfterSeconds / 60)} minutes.`,
-          code: "RATE_LIMITED"
-        },
-        { status: 429 }
-      );
-    }
+    // 1. Rate Limit Checks (IP + Email composite + per-IP spray bound)
+    const ipLimit = enforceApiRateLimit(req, "login-ip", 25, 15 * 60);
+    if (ipLimit) return ipLimit;
+    const emailIpLimit = enforceApiRateLimit(req, "login-cred", 5, 15 * 60, normalizedEmail);
+    if (emailIpLimit) return emailIpLimit;
 
     // Sync cloud store in case another serverless worker created the account
     await syncStoreWithCloud();
@@ -85,13 +85,12 @@ export async function POST(req: NextRequest) {
         const existing = getUserByEmail(normalizedEmail);
         const role = existing?.accountType || "student";
         const userId = existing?.id || normalizedEmail;
-        const session = createSession(userId, role);
+        const pendingToken = createPendingVerificationToken(userId, role);
 
         const res = NextResponse.json(
           {
             error: "Please verify your email before signing in.",
             code: "EMAIL_NOT_VERIFIED",
-            userId,
             email: normalizedEmail,
             accountType: role,
             nextUrl: `/verify-email?role=${role}`
@@ -99,19 +98,7 @@ export async function POST(req: NextRequest) {
           { status: 403 }
         );
 
-        res.cookies.set("cognalyze_session", session.token, {
-          path: "/",
-          httpOnly: true,
-          sameSite: "lax",
-          maxAge: 30 * 24 * 60 * 60
-        });
-
-        res.cookies.set("cognalyze_role", role, {
-          path: "/",
-          sameSite: "lax",
-          maxAge: 30 * 24 * 60 * 60
-        });
-
+        res.cookies.set("cognalyze_verify_pending", pendingToken, getAuthCookieOptions(30 * 60, true));
         return res;
       }
       } catch (sbErr) {
@@ -136,36 +123,6 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      if (user.status === "EMAIL_PENDING") {
-        const session = createSession(user.id, user.accountType);
-        const res = NextResponse.json(
-          {
-            error: "Please verify your email before signing in.",
-            code: "EMAIL_NOT_VERIFIED",
-            userId: user.id,
-            email: user.email,
-            accountType: user.accountType,
-            nextUrl: `/verify-email?role=${user.accountType}`
-          },
-          { status: 403 }
-        );
-
-        res.cookies.set("cognalyze_session", session.token, {
-          path: "/",
-          httpOnly: true,
-          sameSite: "lax",
-          maxAge: 30 * 24 * 60 * 60
-        });
-
-        res.cookies.set("cognalyze_role", user.accountType, {
-          path: "/",
-          sameSite: "lax",
-          maxAge: 30 * 24 * 60 * 60
-        });
-
-        return res;
-      }
-
       if (!user.passwordHash || !user.passwordSalt) {
         return NextResponse.json(
           {
@@ -182,6 +139,23 @@ export async function POST(req: NextRequest) {
           { error: "Incorrect email or password.", code: "INVALID_CREDENTIALS" },
           { status: 401 }
         );
+      }
+
+      if (user.status === "EMAIL_PENDING") {
+        const pendingToken = createPendingVerificationToken(user.id, user.accountType);
+        const res = NextResponse.json(
+          {
+            error: "Please verify your email before signing in.",
+            code: "EMAIL_NOT_VERIFIED",
+            email: user.email,
+            accountType: user.accountType,
+            nextUrl: `/verify-email?role=${user.accountType}`
+          },
+          { status: 403 }
+        );
+
+        res.cookies.set("cognalyze_verify_pending", pendingToken, getAuthCookieOptions(30 * 60, true));
+        return res;
       }
 
       authenticatedUserId = user.id;
@@ -236,32 +210,18 @@ export async function POST(req: NextRequest) {
       nextUrl
     });
 
-    res.cookies.set("cognalyze_session", session.token, {
-      path: "/",
-      httpOnly: true,
-      sameSite: "lax",
-      maxAge: 30 * 24 * 60 * 60
-    });
+    res.cookies.set("cognalyze_session", session.token, getAuthCookieOptions(30 * 24 * 60 * 60, true));
 
     if (sbSession?.access_token) {
-      res.cookies.set("sb-access-token", sbSession.access_token, {
-        path: "/",
-        httpOnly: true,
-        sameSite: "lax",
-        maxAge: 30 * 24 * 60 * 60
-      });
+      res.cookies.set("sb-access-token", sbSession.access_token, getAuthCookieOptions(30 * 24 * 60 * 60, true));
     }
 
-    res.cookies.set("cognalyze_role", authenticatedUser.accountType, {
-      path: "/",
-      sameSite: "lax",
-      maxAge: 30 * 24 * 60 * 60
-    });
+    res.cookies.set("cognalyze_role", authenticatedUser.accountType, getAuthCookieOptions(30 * 24 * 60 * 60, false));
+    res.cookies.delete("cognalyze_verify_pending");
 
     return res;
   } catch (err: any) {
-    console.error("Login error:", err);
-    return NextResponse.json({ error: err.message || "Failed to sign in." }, { status: 500 });
+    return safeErrorResponse("Failed to sign in.", err, 500, "LOGIN_ERROR");
   }
 }
 

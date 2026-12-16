@@ -62,7 +62,9 @@ export default function AuthPromptModal({
       <div
         style={{
           width: "100%",
-          maxWidth: 460,
+          maxWidth: "min(460px, calc(100vw - 24px))",
+          maxHeight: "90dvh",
+          overflowY: "auto",
           backgroundColor: isDark ? "#0F1A2A" : "#FFFFFF",
           borderRadius: 12,
           border: isDark ? "1px solid #1E344F" : "1px solid #E4E1DA",

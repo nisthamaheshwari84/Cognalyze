@@ -30,10 +30,10 @@ export function CompareDrawer({ items, onRemove, onClear }: CompareDrawerProps) 
   if (!items || items.length === 0) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-5xl max-h-[85vh] overflow-hidden flex flex-col shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4">
+      <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-[min(64rem,calc(100vw-24px))] max-h-[90dvh] overflow-hidden flex flex-col shadow-2xl">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/70">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-800 flex items-center justify-between flex-wrap gap-2 bg-slate-950/70">
           <div>
             <h2 className="text-base font-semibold text-white flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse" />
@@ -61,13 +61,13 @@ export function CompareDrawer({ items, onRemove, onClear }: CompareDrawerProps) 
         </div>
 
         {/* Content Table */}
-        <div className="overflow-x-auto p-6 flex-1">
+        <div className="overflow-x-auto overflow-y-auto p-3 sm:p-6 flex-1">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-slate-800">
-                <th className="py-3 pr-4 font-medium text-slate-400 w-36">Dimension</th>
+                <th className="py-3 pr-3 font-medium text-slate-400 w-24 sm:w-36 sticky left-0 bg-slate-900 z-10">Dimension</th>
                 {items.map((item) => (
-                  <th key={item.id} className="py-3 px-4 font-semibold text-white min-w-[220px]">
+                  <th key={item.id} className="py-3 px-3 sm:px-4 font-semibold text-white min-w-[175px] sm:min-w-[220px]">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="text-sm font-bold text-white line-clamp-1">{item.title}</div>

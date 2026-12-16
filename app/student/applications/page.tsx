@@ -28,11 +28,11 @@ export default function StudentApplicationsPage() {
   const [candidateId, setCandidateId] = useState("");
   const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isMobile, setIsMobile] = useState(false);
+  const [isCompact, setIsCompact] = useState(false);
   const [activeMobileStage, setActiveMobileStage] = useState<Application["stage"]>("Bookmarked");
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 850);
+    const handleResize = () => setIsCompact(window.innerWidth < 1024);
     handleResize();
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
@@ -177,7 +177,7 @@ export default function StudentApplicationsPage() {
         </div>
 
         {/* Mobile Stage Selector Tabs */}
-        {isMobile && (
+        {isCompact && (
           <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 8, marginBottom: 16, maxWidth: "100%" }}>
             {STAGES.map(stage => {
               const count = applications.filter(a => a.stage === stage).length;
@@ -223,8 +223,10 @@ export default function StudentApplicationsPage() {
         )}
 
         {/* Kanban Board Grid */}
-        <div style={{ display: isMobile ? "flex" : "grid", flexDirection: "column", gridTemplateColumns: !isMobile ? "repeat(5, 1fr)" : undefined, gap: 14, alignItems: "flex-start" }}>
-          {STAGES.filter(s => !isMobile || s === activeMobileStage).map(stage => {
+        <div
+          className={isCompact ? "flex flex-col gap-3.5" : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5 items-start"}
+        >
+          {STAGES.filter(s => !isCompact || s === activeMobileStage).map(stage => {
             const stageApps = applications.filter(a => a.stage === stage);
             const stageColor =
               stage === "Offer"
@@ -259,7 +261,7 @@ export default function StudentApplicationsPage() {
                   display: "flex",
                   flexDirection: "column",
                   gap: 12,
-                  minHeight: 460,
+                  minHeight: isCompact ? 180 : 460,
                   boxShadow: isDark ? "none" : "0 1px 3px rgba(16, 24, 40, 0.04)"
                 }}
               >
@@ -321,7 +323,7 @@ export default function StudentApplicationsPage() {
                               size={28}
                             />
                             <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 2 }}>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 4, marginBottom: 2 }}>
                                 <span style={{ fontSize: 10, textTransform: "uppercase", color: stageColor, fontWeight: 700 }}>
                                   {app.opportunity?.tier || "Tier 1"} • {app.opportunity?.organizer || "Organizer"}
                                 </span>
@@ -343,7 +345,7 @@ export default function StudentApplicationsPage() {
                         )}
 
                         {/* Move Actions & Direct Links */}
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: `1px solid ${isDark ? "#223750" : "#E4E1DA"}`, paddingTop: 8, gap: 6 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", borderTop: `1px solid ${isDark ? "#223750" : "#E4E1DA"}`, paddingTop: 8, gap: 6 }}>
                           <select
                             value={app.stage}
                             onChange={e => handleStageChange(app.id, e.target.value as any)}

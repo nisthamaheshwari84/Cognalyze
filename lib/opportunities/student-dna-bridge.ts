@@ -14,6 +14,7 @@
 
 import { getStudentProfileByUserId, getUserById } from "@/lib/auth/store";
 import { StudentProfile } from "@/lib/auth/types";
+import { getPlacementProfile } from "@/lib/skills/placement-profile-engine";
 import { getStudentDNAFull, FullStudentDNAResponse } from "@/lib/dna/store";
 import {
   EvidenceItem,
@@ -104,6 +105,7 @@ export async function getUnifiedStudentOpportunityContext(
 ): Promise<UnifiedOpportunityStudentContext> {
   const user = getUserById(userId);
   const authProfile = getStudentProfileByUserId(userId);
+  const placementProfile = getPlacementProfile(userId);
   const baseIntelligence = getStudentIntelligenceProfile(userId);
   const baseEvidence = getStudentEvidence(userId);
 
@@ -252,10 +254,65 @@ export async function getUnifiedStudentOpportunityContext(
     }
   }
 
+  // Merge verified placement competencies + claimed programming languages (never elevate self-reported to verified)
+  if (placementProfile) {
+    for (const lang of placementProfile.programmingLanguages || []) {
+      const normName = normalizeCapabilityName(lang);
+      if (normName && !mergedCapabilities[normName]) {
+        mergedCapabilities[normName] = {
+          name: normName,
+          proficiencyState: "Claimed",
+          epistemicStatus: "Claimed",
+          coverage: "Low",
+          depthLevel: "Know",
+          evidenceLevel: 1,
+          levelName: "CLAIMED",
+          evidenceCount: 0,
+          verifiedEvidenceCount: 0,
+          confidence: "LOW",
+          latestEvidenceDate: placementProfile.updatedAt || new Date().toISOString(),
+          evidenceSources: ["Placement Profile (Self-Declared)"],
+          trend: "stable",
+          contradictions: [],
+          hasConflict: false,
+          evidenceIds: [],
+        };
+      }
+    }
+    for (const comp of Object.values(placementProfile.competencies || {})) {
+      if (comp.tier === "code_demonstrated" || comp.tier === "question_assessed" || comp.tier === "verified_external") {
+        const normName = normalizeCapabilityName(comp.name);
+        const isVer = comp.tier === "verified_external";
+        const existing = mergedCapabilities[normName];
+        if (!existing || (isVer && existing.evidenceLevel < 4) || existing.evidenceLevel < 2) {
+          mergedCapabilities[normName] = {
+            name: normName,
+            proficiencyState: isVer ? "Verified" : "Demonstrated",
+            epistemicStatus: isVer ? "Verified" : "Demonstrated",
+            coverage: isVer ? "High" : "Medium",
+            depthLevel: isVer ? "Prove" : "Apply",
+            evidenceLevel: isVer ? 4 : 2,
+            levelName: isVer ? "VERIFIED" : "DEMONSTRATED",
+            evidenceCount: Math.max(1, existing?.evidenceCount || 0),
+            verifiedEvidenceCount: isVer ? Math.max(1, existing?.verifiedEvidenceCount || 1) : existing?.verifiedEvidenceCount || 0,
+            confidence: isVer ? "HIGH" : "MEDIUM",
+            latestEvidenceDate: comp.lastAssessedAt || placementProfile.updatedAt,
+            evidenceSources: Array.from(new Set([...(existing?.evidenceSources || []), "Placement Profile Evidence"])),
+            trend: "improving",
+            contradictions: [],
+            hasConflict: false,
+            evidenceIds: [],
+          };
+        }
+      }
+    }
+  }
+
   // Merge career goals cleanly (live Placement Profile targetRoles take priority when set)
   const dnaTargetRole = (dnaFull as { targetRoleTitle?: string } | null)?.targetRoleTitle;
   const targetRoles = Array.from(
     new Set([
+      ...(placementProfile?.targetRoles || []),
       ...(authProfile?.careerGoals?.targetRoles || []),
       ...(dnaTargetRole ? [dnaTargetRole] : []),
       ...(baseIntelligence.intent?.primaryGoal ? [baseIntelligence.intent.primaryGoal] : []),
@@ -264,16 +321,28 @@ export async function getUnifiedStudentOpportunityContext(
   );
 
   const primaryGoal =
+    placementProfile?.targetRoles?.[0] ||
     authProfile?.careerGoals?.targetRoles?.[0] ||
     dnaTargetRole ||
     baseIntelligence.intent?.primaryGoal ||
     (isDemoUser ? "Backend Engineer" : "");
 
-  const preferredDomains = authProfile?.careerGoals?.preferredDomains || authProfile?.primaryInterests || [];
-  const targetCompanies = authProfile?.careerGoals?.targetCompanies || [];
+  const preferredDomains = Array.from(
+    new Set([
+      ...(placementProfile?.focusImprovementAreas || []),
+      ...(authProfile?.careerGoals?.preferredDomains || []),
+      ...(authProfile?.primaryInterests || []),
+    ].filter(Boolean))
+  );
+  const targetCompanies = Array.from(
+    new Set([
+      ...(placementProfile?.targetCompanies || []),
+      ...(authProfile?.careerGoals?.targetCompanies || []),
+    ].filter(Boolean))
+  );
   const preferredLocations = authProfile?.careerGoals?.preferredLocations || (authProfile?.location ? [authProfile.location] : []);
 
-  const gradYear = parseGradYear(authProfile?.graduationYear);
+  const gradYear = parseGradYear(placementProfile?.graduationYear) ?? parseGradYear(authProfile?.graduationYear);
   const academicYear = inferAcademicYearFromGrad(gradYear);
   const derivedCountry = extractLocationCountry(authProfile?.location || preferredLocations[0]);
   const yearsExp = authProfile?.experience?.length ? Math.min(2, authProfile.experience.length) : 0;
@@ -298,8 +367,8 @@ export async function getUnifiedStudentOpportunityContext(
 
   const eligibilityContext: CandidateEligibilityContext = {
     studentId: userId,
-    degree: authProfile?.degree || (isDemoUser ? "B.Tech" : undefined),
-    fieldOfStudy: authProfile?.branch || (isDemoUser ? "Computer Science & Engineering" : undefined),
+    degree: placementProfile?.degree || authProfile?.degree || (isDemoUser ? "B.Tech" : undefined),
+    fieldOfStudy: placementProfile?.branch || authProfile?.branch || (isDemoUser ? "Computer Science & Engineering" : undefined),
     graduationYear: gradYear ?? (isDemoUser ? 2026 : undefined),
     isCurrentlyEnrolled: gradYear ? gradYear >= new Date().getFullYear() : isDemoUser ? true : undefined,
     yearsOfExperience: yearsExp,
@@ -311,8 +380,8 @@ export async function getUnifiedStudentOpportunityContext(
 
   // Profile completeness assessment (honest — identifies missing fields without fabricating defaults)
   const missingProfileFields: string[] = [];
-  if (!authProfile?.degree) missingProfileFields.push("Degree");
-  if (!authProfile?.branch) missingProfileFields.push("Branch / Major");
+  if (!eligibilityContext.degree) missingProfileFields.push("Degree");
+  if (!eligibilityContext.fieldOfStudy) missingProfileFields.push("Branch / Major");
   if (!gradYear) missingProfileFields.push("Graduation Year");
   if (!primaryGoal) missingProfileFields.push("Target Career Role");
   if (Object.keys(mergedCapabilities).length === 0) missingProfileFields.push("Technical Skills / Evidence");

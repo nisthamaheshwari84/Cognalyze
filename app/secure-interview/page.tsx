@@ -921,7 +921,7 @@ export default function SecureInterviewPage() {
       <div style="width:36px;height:36px;background:#111;border-radius:8px;display:flex;align-items:center;justify-content:center;color:white;font-size:18px;">⚡</div>
       <div><div style="font-size:10px;letter-spacing:3px;color:#888;font-weight:700">COGNALYZE SECURE INTERVIEW</div><h1>Integrity Report</h1></div>
     </div>
-    ${identityPhoto ? `<div style="margin-bottom:20px"><img src="${identityPhoto}" style="width:80px;height:80px;object-fit:cover;border-radius:50%;border:2px solid ${vc};" /><div style="font-size:11px;color:#888;margin-top:4px">Identity verified at session start</div></div>` : ""}
+    ${identityPhoto ? `<div style="margin-bottom:20px"><img src="${identityPhoto}" alt="Candidate identity verification snapshot" style="width:80px;height:80px;object-fit:cover;border-radius:50%;border:2px solid ${vc};" /><div style="font-size:11px;color:#888;margin-top:4px">Identity verified at session start</div></div>` : ""}
     <div style="text-align:center;padding:28px;background:${vc}08;border:1px solid ${vc}20;border-radius:12px;margin-bottom:20px">
       <div class="score-big">${report.trust_score}</div>
       <div style="font-size:12px;color:#888;margin:3px 0">/100 Trust Score</div>
@@ -1115,7 +1115,7 @@ export default function SecureInterviewPage() {
           />
 
           {/* Captured photo */}
-          {identityPhoto && <img src={identityPhoto} alt="Identity" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />}
+          {identityPhoto && <img src={identityPhoto} alt="Captured candidate verification photo" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />}
 
           {/* Face oval guide */}
           {!identityPhoto && (
@@ -1215,7 +1215,7 @@ export default function SecureInterviewPage() {
 
   // ════════ LIVE INTERVIEW ════════
   if (phase === "live") return (
-    <div style={{ height: "100vh", background: LIVE_BG, color: "white", fontFamily: "var(--font-inter, -apple-system, sans-serif)", display: "flex", flexDirection: "column", overflow: "hidden" }} onContextMenu={e => e.preventDefault()}>
+    <div style={{ height: "100dvh", background: LIVE_BG, color: "white", fontFamily: "var(--font-inter, -apple-system, sans-serif)", display: "flex", flexDirection: "column", overflow: "hidden" }} onContextMenu={e => e.preventDefault()}>
       <style>{`
         @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
         @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
@@ -1257,8 +1257,8 @@ export default function SecureInterviewPage() {
       </div>
 
       {/* TOP BAR */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0.5rem 1.25rem", borderBottom: "1px solid rgba(255,255,255,0.06)", flexShrink: 0, background: "rgba(0,0,0,0.4)", backdropFilter: "blur(20px)" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, padding: "0.5rem 1rem", borderBottom: "1px solid rgba(255,255,255,0.06)", flexShrink: 0, background: "rgba(0,0,0,0.4)", backdropFilter: "blur(20px)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <div style={{ width: 7, height: 7, borderRadius: "50%", background: "#00ff88", boxShadow: "0 0 6px #00ff88" }} />
           <span style={{ fontSize: 13, fontWeight: 600 }}>🛡️ Secure FAANG Interview</span>
           <div style={{ padding: "2px 9px", background: `${sc}12`, border: `1px solid ${sc}22`, borderRadius: 999 }}>
@@ -1273,7 +1273,7 @@ export default function SecureInterviewPage() {
       </div>
 
       {/* MAIN 3-COL */}
-      <div style={{ flex: 1, display: "grid", gridTemplateColumns: "210px 1fr 205px", overflow: "hidden" }}>
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[210px_1fr_205px] lg:overflow-hidden overflow-y-auto">
 
         {/* LEFT */}
         <div style={{ borderRight: "1px solid rgba(255,255,255,0.06)", display: "flex", flexDirection: "column", gap: 6, padding: 8, background: "rgba(0,0,0,0.2)" }}>
@@ -1305,7 +1305,7 @@ export default function SecureInterviewPage() {
           {/* Identity thumbnail */}
           {identityPhoto && (
             <div style={{ padding: "6px 8px", background: "rgba(0,255,136,0.05)", border: "1px solid rgba(0,255,136,0.15)", borderRadius: 10, flexShrink: 0, display: "flex", alignItems: "center", gap: 8 }}>
-              <img src={identityPhoto} alt="ID" style={{ width: 32, height: 32, borderRadius: "50%", objectFit: "cover", border: "1.5px solid rgba(0,255,136,0.4)", flexShrink: 0 }} />
+              <img src={identityPhoto} alt="Verified candidate reference photo" style={{ width: 32, height: 32, borderRadius: "50%", objectFit: "cover", border: "1.5px solid rgba(0,255,136,0.4)", flexShrink: 0 }} />
               <div>
                 <div style={{ fontSize: 9, color: "#00ff88", fontWeight: 600, letterSpacing: 0.5 }}>✓ IDENTITY VERIFIED</div>
                 <div style={{ fontSize: 9, color: "rgba(255,255,255,0.25)" }}>Captured at session start</div>
@@ -1337,7 +1337,7 @@ export default function SecureInterviewPage() {
         </div>
 
         {/* CENTER — Chat */}
-        <div style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <div style={{ display: "flex", flexDirection: "column", overflow: "hidden", minWidth: 0, minHeight: 360 }}>
           {mode === "voice" && (speaking || listening || transcript) && (
             <div style={{ padding: "7px 16px", background: speaking ? "rgba(99,102,241,0.07)" : "rgba(168,85,247,0.07)", borderBottom: "1px solid rgba(255,255,255,0.04)", flexShrink: 0, display: "flex", alignItems: "center", gap: 10 }}>
               <div style={{ display: "flex", gap: 2, alignItems: "flex-end" }}>
@@ -1374,7 +1374,7 @@ export default function SecureInterviewPage() {
           </div>
 
           {/* Input */}
-          <div style={{ padding: "10px 14px", borderTop: "1px solid rgba(255,255,255,0.06)", background: "rgba(0,0,0,0.4)", backdropFilter: "blur(20px)", flexShrink: 0 }}>
+          <div style={{ padding: "10px 14px max(12px, env(safe-area-inset-bottom))", borderTop: "1px solid rgba(255,255,255,0.06)", background: "rgba(0,0,0,0.4)", backdropFilter: "blur(20px)", flexShrink: 0 }}>
             {ended ? (
               <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "center" }}>
                 {buildingVerdict || buildingReport ? (
@@ -1518,7 +1518,7 @@ export default function SecureInterviewPage() {
               {/* Hero Card */}
               <div style={{ textAlign: "center", padding: "3rem 2rem", background: "#FFFFFF", border: "1px solid #E4E1DA", borderRadius: 16, marginBottom: "1.5rem", position: "relative", overflow: "hidden", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
                 <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 3, background: vc }} />
-                {identityPhoto && <img src={identityPhoto} alt="ID" style={{ width: 64, height: 64, borderRadius: "50%", objectFit: "cover", border: `2px solid ${vc}`, marginBottom: 16 }} />}
+                {identityPhoto && <img src={identityPhoto} alt="Verified candidate integrity report portrait" style={{ width: 64, height: 64, borderRadius: "50%", objectFit: "cover", border: `2px solid ${vc}`, marginBottom: 16 }} />}
                 <div style={{ fontSize: "2.5rem", marginBottom: 8 }}>{icon}</div>
                 <div style={{ fontSize: "2rem", fontWeight: 800, color: vc, letterSpacing: -0.5, marginBottom: 4 }}>{report.verdict}</div>
                 <div style={{ fontSize: "3.5rem", fontWeight: 900, color: "#162A43", letterSpacing: -1, lineHeight: 1, marginBottom: 8 }}>{report.trust_score}<span style={{ fontSize: "1.2rem", color: "#667085", fontWeight: 500 }}>/100</span></div>

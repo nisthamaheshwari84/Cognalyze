@@ -1,5 +1,7 @@
-import { NextResponse } from "next/server";
-import fs from "fs";
+import { NextRequest, NextResponse } from "next/server";
+import { requireRecruiterAuth } from "@/lib/auth/server";
+import { enforceApiRateLimit, safeErrorResponse } from "@/lib/security/http-hardening";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 import { RedrobCandidate } from "@/types/matching";
 import { 
   EnterpriseWeights, 
@@ -137,26 +139,25 @@ function parseResumeTextHeuristically(text: string, name: string): RedrobCandida
   };
 }
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
+    const limited = enforceApiRateLimit(req, "enterprise-run", 10, 60, authCheck.auth.user.id);
+    if (limited) return limited;
+
     const { jd, candidatesList, weights } = await req.json();
     const finalWeights = (weights || defaultWeights) as EnterpriseWeights;
     const jdText = jd || "Looking for Senior AI Engineer with embeddings, search ranking, and vector search experience.";
 
-    // Load candidates
-    let rawList: any[] = [];
-    if (candidatesList && Array.isArray(candidatesList) && candidatesList.length > 0) {
-      rawList = candidatesList;
-    } else {
-      const defaultPath = "/Users/nisthamaheshwari/Downloads/[PUB] India_runs_data_and_ai_challenge/India_runs_data_and_ai_challenge/sample_candidates.json";
-      if (fs.existsSync(defaultPath)) {
-        rawList = JSON.parse(fs.readFileSync(defaultPath, "utf-8"));
-      }
+    if (!Array.isArray(candidatesList) || candidatesList.length === 0) {
+      return NextResponse.json(
+        { error: "candidatesList array is required." },
+        { status: 400, headers: DNA_NO_STORE_HEADERS }
+      );
     }
-
-    if (rawList.length === 0) {
-      return NextResponse.json({ error: "No candidates found to evaluate." }, { status: 400 });
-    }
+    const rawList: any[] = candidatesList.slice(0, 500);
 
     // Convert raw objects or text profiles into full RedrobCandidate items heuristically
     const candidatePool = rawList.map(item => {
@@ -331,20 +332,22 @@ export async function POST(req: Request) {
       });
     }
 
-    return NextResponse.json({
-      success: true,
-      weights: finalWeights,
-      funnel: {
-        total: scoredPool.length,
-        stage1: reports.filter(r => r.stage !== "Stage 1 (Screening)").length,
-        stage2: reports.filter(r => r.stage === "Stage 3 (Committee)" || r.stage === "Stage 4 (Consensus)").length,
-        finalists: reports.filter(r => r.finalVerdict === "Hire").length
+    return NextResponse.json(
+      {
+        success: true,
+        weights: finalWeights,
+        funnel: {
+          total: scoredPool.length,
+          stage1: reports.filter(r => r.stage !== "Stage 1 (Screening)").length,
+          stage2: reports.filter(r => r.stage === "Stage 3 (Committee)" || r.stage === "Stage 4 (Consensus)").length,
+          finalists: reports.filter(r => r.finalVerdict === "Hire").length
+        },
+        reports
       },
-      reports
-    });
+      { headers: DNA_NO_STORE_HEADERS }
+    );
 
   } catch (error: any) {
-    console.error("Enterprise recruiter run error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return safeErrorResponse("Enterprise evaluation failed.", error, 500, "ENTERPRISE_RUN_ERROR");
   }
 }

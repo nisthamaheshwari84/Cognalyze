@@ -449,11 +449,11 @@ export function getDomainStatus(candidateId: string, domainSlug: string, trackSl
     }
 
     return {
-      status: "Verified",
-      statusColor: "#34d399",
+      status: "Developing",
+      statusColor: "#64748b",
       focusToday: "Quantifying measurable impact & technical disagreement defense",
-      whyRecommended: "Verify ownership and handling trade-offs when overruling design proposals.",
-      lastPracticed: "4 days ago",
+      whyRecommended: "No behavioral diagnostic recorded yet. Complete 1 STAR/XYZ response to establish baseline.",
+      lastPracticed: "Not yet attempted",
       estimatedMinutes: 20,
       targetRound: trackSlug === "service_mass" ? "HR Service Assessment" : "Amazon Leadership Bar-Raiser"
     };
@@ -555,13 +555,13 @@ export function getDomainStatus(candidateId: string, domainSlug: string, trackSl
   }
 
   return {
-    status: trackSlug === "service_mass" ? "Developing" : "Verified",
-    statusColor: trackSlug === "service_mass" ? "#fbbf24" : "#34d399",
+    status: "Developing",
+    statusColor: "#64748b",
     focusToday: "Speed gate: Profit/Loss percentages & Time-Speed-Distance under 60s",
     whyRecommended: trackSlug === "service_mass"
       ? "TCS NQT and Wipro Elite eliminate 65%+ on quant speed. Strict 60s/q accuracy drill."
-      : "Maintain speed baseline for campus online test eligibility.",
-    lastPracticed: "1 week ago",
+      : "No aptitude diagnostic recorded yet. Complete 1 timed drill to establish baseline.",
+    lastPracticed: "Not yet attempted",
     estimatedMinutes: 20,
     targetRound: "Online Aptitude Hard Gate"
   };

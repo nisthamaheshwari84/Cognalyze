@@ -19,6 +19,9 @@ import {
   APTITUDE_CURRICULUM_TOPICS,
   RICH_APTITUDE_QUESTION_BANK
 } from "@/lib/skills/aptitude-engine";
+import { getAuthenticatedContext, requireStudentOwnership } from "@/lib/auth/server";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
 export async function GET(req: NextRequest) {
   try {
@@ -29,9 +32,8 @@ export async function GET(req: NextRequest) {
     const topic = searchParams.get("topic") || "all";
     const difficulty = searchParams.get("difficulty") || "all";
     const count = searchParams.get("count") ? parseInt(searchParams.get("count")!, 10) : undefined;
-    const candidateId = searchParams.get("candidateId") || "student-demo";
 
-    // 1. Learn Mode: Curriculum Topics
+    // 1. Learn Mode: Curriculum Topics (catalog)
     if (mode === "learn") {
       return NextResponse.json({
         success: true,
@@ -39,6 +41,17 @@ export async function GET(req: NextRequest) {
         totalTopics: APTITUDE_CURRICULUM_TOPICS.length,
         topics: APTITUDE_CURRICULUM_TOPICS
       });
+    }
+
+    const auth = await getAuthenticatedContext(req);
+    const requestedCandidate = searchParams.get("candidateId");
+    let candidateId = auth?.user?.id || "public-preview";
+    if (requestedCandidate) {
+      const access = await requireStudentOwnership(req, requestedCandidate, {
+        allowTestBypassWithoutCookie: true,
+      });
+      if (!access.ok) return access.response;
+      candidateId = access.studentId;
     }
 
     // 2. Practice or Assessment Mode: Fetch Randomized Questions
@@ -70,13 +83,20 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const access = await requireStudentOwnership(req, body.candidateId, {
+      allowTestBypassWithoutCookie: true,
+    });
+    if (!access.ok) return access.response;
+    const candidateId = access.studentId;
+
+    const limited = enforceApiRateLimit(req, "aptitude-post", 25, 60, candidateId);
+    if (limited) return limited;
+
     const {
-      candidateId = "student-demo",
       answers = {},
       companyTag = "Placement Screening",
       timeSpentSeconds = 0,
-      questionIds = [],
-      questionKey = {}
+      questionIds = []
     } = body;
 
     const effectiveQuestionIds = questionIds.length > 0 ? questionIds : Object.keys(answers);
@@ -93,14 +113,16 @@ export async function POST(req: NextRequest) {
       companyTag,
       timeSpentSeconds,
       questionIds: effectiveQuestionIds,
-      answers,
-      questionKey
+      answers
     });
 
-    return NextResponse.json({
-      success: true,
-      result
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        result
+      },
+      { headers: DNA_NO_STORE_HEADERS }
+    );
   } catch (err: any) {
     console.error("Error evaluating aptitude answers:", err);
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

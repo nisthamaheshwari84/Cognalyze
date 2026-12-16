@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
 import { computeCompanyReadinessScore } from "@/lib/dsa-store";
 import { getAllOpportunities } from "@/lib/placement-store";
+import { requireStudentOwnership } from "@/lib/auth/server";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const studentId = searchParams.get("studentId") || "student-demo";
+    const access = await requireStudentOwnership(req, searchParams.get("studentId"), {
+      allowTestBypassWithoutCookie: true,
+    });
+    if (!access.ok) return access.response;
+    const studentId = access.studentId;
     const opportunityId = searchParams.get("opportunityId");
 
     if (!opportunityId) {

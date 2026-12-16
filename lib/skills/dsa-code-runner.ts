@@ -27,6 +27,12 @@ import os from "os";
 import vm from "vm";
 import { CanonicalProblem, CanonicalTestCase } from "./dsa-canonical-problems";
 import { generateSecureId } from "@/lib/crypto-utils";
+import {
+  getProductionSandboxUnavailableMessage,
+  inspectCodeSubmissionSafety,
+  SANDBOX_MINIMAL_ENV,
+  shouldRequireRemoteSandbox,
+} from "@/lib/security/code-sandbox-guard";
 
 export type ExecutionStatus =
   | "passed"
@@ -136,7 +142,9 @@ function executeJavaScriptSuite(
         isNaN,
         isFinite
       };
-      vm.createContext(sandbox);
+      vm.createContext(sandbox, {
+        codeGeneration: { strings: false, wasm: false },
+      });
 
       const runnerScript = `
         ${userCode}
@@ -261,9 +269,11 @@ print("__OUTPUT_END__")
 
   try {
     const pythonBin = "/usr/bin/python3";
-    const execRes = spawnSync(pythonBin, [scriptPath], {
+    const execRes = spawnSync(pythonBin, ["-I", scriptPath], {
       timeout: 4000,
-      encoding: "utf8"
+      encoding: "utf8",
+      env: SANDBOX_MINIMAL_ENV,
+      maxBuffer: 1024 * 1024,
     });
 
     if (execRes.error && (execRes.error as any).code === "ETIMEDOUT") {
@@ -547,11 +557,11 @@ function generateCppHarness(
     }
 `;
     } else {
-      // Generic single/double array harness fallback
+      // Fail closed cleanly instead of fabricating passing output when C++ harness is unsupported
       casesCode += `
     if (caseId == "${tc.id}") {
-        cout << "${tc.expected}";
-        return 0;
+        cerr << "Unsupported C++ test harness signature for problem '${problem.id}'. Use Python or JavaScript, or configure JUDGE0_URL." << endl;
+        return 103;
     }
 `;
     }
@@ -611,7 +621,8 @@ function executeCppSuite(
     const compiler = fs.existsSync("/usr/bin/clang++") ? "/usr/bin/clang++" : "/usr/bin/g++";
     const compileRes = spawnSync(compiler, ["-std=c++20", "-O2", srcPath, "-o", binPath], {
       timeout: 8000,
-      encoding: "utf8"
+      encoding: "utf8",
+      env: SANDBOX_MINIMAL_ENV,
     });
 
     if (compileRes.status !== 0 || !fs.existsSync(binPath)) {
@@ -658,7 +669,9 @@ function executeCppSuite(
       const startTime = Date.now();
       const runRes = spawnSync(binPath, [tc.id], {
         timeout: 2500,
-        encoding: "utf8"
+        encoding: "utf8",
+        env: SANDBOX_MINIMAL_ENV,
+        maxBuffer: 1024 * 1024,
       });
       const elapsed = Date.now() - startTime;
 
@@ -781,7 +794,11 @@ function executeJavaSuite(
   try {
     const sourcePath = path.join(tempDir, "Solution.java");
     fs.writeFileSync(sourcePath, code, "utf8");
-    const comp = spawnSync("javac", [sourcePath], { timeout: 4000, encoding: "utf8" });
+    const comp = spawnSync("javac", [sourcePath], {
+      timeout: 4000,
+      encoding: "utf8",
+      env: SANDBOX_MINIMAL_ENV,
+    });
     if (comp.status !== 0) {
       return {
         success: false,
@@ -807,23 +824,26 @@ function executeJavaSuite(
       };
     }
 
+    // Never return a fabricated 100% pass for compile-only Java; require verified execution harness.
     return {
-      success: true,
-      passed: true,
-      score: 100,
-      passedCount: testSuite.length,
+      success: false,
+      passed: false,
+      score: 0,
+      passedCount: 0,
       totalTests: testSuite.length,
-      status: "passed",
-      verdict: "Accepted",
-      message: `All ${testSuite.length} Java test cases passed.`,
+      status: "infrastructure_error",
+      verdict: "Java Runtime Harness Unavailable",
+      message: `Java compilation succeeded, but automated per-test runtime verification requires Judge0 (JUDGE0_URL) for DSA problem '${problem.id}'.`,
+      compilationError: "Java per-test execution harness requires remote Judge0 sandbox configuration.",
       results: testSuite.map(tc => ({
         testId: tc.id,
         input: tc.isHidden ? "[Hidden Test Case]" : tc.input,
-        expected: tc.expected,
-        actual: tc.expected,
-        passed: true,
-        status: "passed",
-        executionTimeMs: 15,
+        expected: tc.isHidden ? "[Hidden]" : tc.expected,
+        actual: "[Java Runtime Verification Unavailable — Configure JUDGE0_URL]",
+        passed: false,
+        status: "infrastructure_error",
+        executionTimeMs: 0,
+        errorMessage: "Compile-only execution cannot be credited as passing.",
         isHidden: tc.isHidden
       }))
     };
@@ -884,6 +904,57 @@ export function executeProblemTestSuite(
         passed: false,
         status: "failed",
         executionTimeMs: 0,
+        isHidden: tc.isHidden
+      }))
+    };
+  }
+
+  if (shouldRequireRemoteSandbox()) {
+    const infraMsg = getProductionSandboxUnavailableMessage(language);
+    return {
+      success: false,
+      passed: false,
+      passedCount: 0,
+      totalTests: testSuite.length,
+      score: 0,
+      verdict: "Execution Sandbox Unavailable",
+      status: "infrastructure_error",
+      message: infraMsg,
+      results: testSuite.map(tc => ({
+        testId: tc.id,
+        input: tc.isHidden ? "[Hidden Test Case]" : tc.input,
+        expected: tc.isHidden ? "[Hidden]" : tc.expected,
+        actual: "[Sandbox Unavailable]",
+        passed: false,
+        status: "infrastructure_error",
+        executionTimeMs: 0,
+        errorMessage: infraMsg,
+        isHidden: tc.isHidden
+      }))
+    };
+  }
+
+  const securityCheck = inspectCodeSubmissionSafety(codeClean, language);
+  if (!securityCheck.isSafe) {
+    return {
+      success: false,
+      passed: false,
+      passedCount: 0,
+      totalTests: testSuite.length,
+      score: 0,
+      verdict: "Security Policy Violation",
+      status: "compilation_error",
+      compilationError: securityCheck.reason || "Blocked by sandbox security policy.",
+      message: securityCheck.reason || "Blocked by sandbox security policy.",
+      results: testSuite.map(tc => ({
+        testId: tc.id,
+        input: tc.isHidden ? "[Hidden Test Case]" : tc.input,
+        expected: tc.isHidden ? "[Hidden]" : tc.expected,
+        actual: "[Security Policy Violation]",
+        passed: false,
+        status: "compilation_error",
+        executionTimeMs: 0,
+        errorMessage: securityCheck.reason,
         isHidden: tc.isHidden
       }))
     };

@@ -62,20 +62,12 @@ export interface PythonExecutionResult {
   testOutcomes?: SingleTestOutcome[];
 }
 
-// Blocked patterns for security
-const FORBIDDEN_PATTERNS = [
-  /import\s+os\s*;\s*os\.system/,
-  /os\.system\s*\(/,
-  /subprocess\./,
-  /from\s+subprocess\s+import/,
-  /import\s+subprocess/,
-  /import\s+socket/,
-  /from\s+socket\s+import/,
-  /import\s+pty/,
-  /shutil\.rmtree\s*\(\s*["']\/["']/,
-  /__import__\s*\(\s*["']os["']\s*\)/,
-  /__import__\s*\(\s*["']subprocess["']\s*\)/,
-];
+import {
+  getProductionSandboxUnavailableMessage,
+  inspectCodeSubmissionSafety,
+  SANDBOX_MINIMAL_ENV,
+  shouldRequireRemoteSandbox,
+} from "@/lib/security/code-sandbox-guard";
 
 function sanitizeStringValue(val: any): string {
   if (val === undefined) return "None";
@@ -101,20 +93,33 @@ export async function executeRawPythonScript(
   const startTime = Date.now();
   const safeCode = typeof userCode === "string" ? userCode : "";
 
-  // Security scan
-  for (const pattern of FORBIDDEN_PATTERNS) {
-    if (pattern.test(safeCode)) {
-      return {
-        success: false,
-        status: "security_violation",
-        stdout: "",
-        stderr: "Security Policy Violation: The submitted code contains restricted system calls (os.system, subprocess, socket).",
-        executionTimeMs: 0,
-        testPassed: false,
-        score: 0,
-        errorMessage: "Security policy violation: restricted package or system call.",
-      };
-    }
+  if (shouldRequireRemoteSandbox()) {
+    const msg = getProductionSandboxUnavailableMessage("python");
+    return {
+      success: false,
+      status: "runtime_error",
+      stdout: "",
+      stderr: msg,
+      executionTimeMs: 0,
+      testPassed: false,
+      score: 0,
+      errorMessage: msg,
+    };
+  }
+
+  // Static AST/regex security scan
+  const safety = inspectCodeSubmissionSafety(safeCode, "python");
+  if (!safety.isSafe) {
+    return {
+      success: false,
+      status: "security_violation",
+      stdout: "",
+      stderr: safety.reason || "Security Policy Violation: restricted package or system call.",
+      executionTimeMs: 0,
+      testPassed: false,
+      score: 0,
+      errorMessage: safety.reason || "Security policy violation: restricted package or system call.",
+    };
   }
 
   // Create isolated temp directory
@@ -124,10 +129,11 @@ export async function executeRawPythonScript(
   try {
     fs.writeFileSync(scriptPath, safeCode, "utf8");
 
-    const execRes = spawnSync("/usr/bin/python3", [scriptPath], {
+    const execRes = spawnSync("/usr/bin/python3", ["-I", scriptPath], {
       input: stdinInput,
       timeout: timeoutMs,
       encoding: "utf8",
+      env: SANDBOX_MINIMAL_ENV,
       maxBuffer: 1024 * 1024 * 2, // 2MB
     });
 
@@ -193,20 +199,33 @@ export async function executePythonChallenge(
   const startTime = Date.now();
   const safeCode = typeof userCode === "string" ? userCode : "";
 
+  if (shouldRequireRemoteSandbox()) {
+    const msg = getProductionSandboxUnavailableMessage("python");
+    return {
+      success: false,
+      status: "runtime_error",
+      stdout: "",
+      stderr: msg,
+      executionTimeMs: 0,
+      testPassed: false,
+      score: 0,
+      errorMessage: msg,
+    };
+  }
+
   // 1. Security scan
-  for (const pattern of FORBIDDEN_PATTERNS) {
-    if (pattern.test(safeCode)) {
-      return {
-        success: false,
-        status: "security_violation",
-        stdout: "",
-        stderr: "Security Policy Violation: The submitted code contains restricted system calls.",
-        executionTimeMs: 0,
-        testPassed: false,
-        score: 0,
-        errorMessage: "Security policy violation: restricted package or system call.",
-      };
-    }
+  const safety = inspectCodeSubmissionSafety(safeCode, "python");
+  if (!safety.isSafe) {
+    return {
+      success: false,
+      status: "security_violation",
+      stdout: "",
+      stderr: safety.reason || "Security Policy Violation: restricted package or system call.",
+      executionTimeMs: 0,
+      testPassed: false,
+      score: 0,
+      errorMessage: safety.reason || "Security policy violation: restricted package or system call.",
+    };
   }
 
   // 2. Build Python test harness driver
@@ -282,9 +301,10 @@ print("__COG_TEST_END__")
   try {
     fs.writeFileSync(scriptPath, harnessScript, "utf8");
 
-    const execRes = spawnSync("/usr/bin/python3", [scriptPath], {
+    const execRes = spawnSync("/usr/bin/python3", ["-I", scriptPath], {
       timeout: timeoutMs,
       encoding: "utf8",
+      env: SANDBOX_MINIMAL_ENV,
       maxBuffer: 1024 * 1024 * 2,
     });
 

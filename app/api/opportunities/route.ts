@@ -65,6 +65,7 @@ export async function GET(request: NextRequest) {
       });
 
       const activeCatalog = opportunityService.getActiveOpportunities();
+      const scope = searchParams.get("scope") || "personalized";
       const total = feed.allPersonalizedMatches.length;
       const totalPages = Math.ceil(total / pageSize);
       const startIndex = (page - 1) * pageSize;
@@ -79,12 +80,25 @@ export async function GET(request: NextRequest) {
         notEligible: feed.categorized.notEligible.slice(0, bucketCap),
       };
 
+      const featuredForYou = [
+        ...feed.categorized.applyNow,
+        ...feed.categorized.buildEvidence,
+      ].slice(0, 12);
+
       return NextResponse.json({
         success: true,
-        personalized: true,
+        personalized: scope !== "all",
         isAuthenticated,
+        scope,
         summary: feed.summary,
         categoryCounts: computeCategoryCounts(activeCatalog),
+        eligibilityBreakdown: {
+          eligible: feed.categorized.applyNow.length,
+          potentiallyEligible: feed.categorized.buildEvidence.length + feed.categorized.explore.length,
+          insufficientInformation: feed.categorized.verify.length,
+          notEligible: feed.categorized.notEligible.length,
+        },
+        featuredForYou,
         categorized: compactCategorized,
         allMatches: paginatedMatches,
         pagination: {

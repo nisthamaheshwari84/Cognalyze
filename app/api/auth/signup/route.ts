@@ -18,13 +18,57 @@ import {
 } from "@/lib/auth/store";
 import { sendVerificationOtpEmail, EmailDispatchResult } from "@/lib/email/email-service";
 import { supabase } from "@/lib/supabase";
+import {
+  recordRegistrationAgeAndLegalConsent,
+  setMarketingEmailOptIn,
+} from "@/lib/privacy/preferences-service";
+import {
+  createPendingVerificationToken,
+  enforceApiRateLimit,
+  getAuthCookieOptions,
+  safeErrorResponse,
+} from "@/lib/security/http-hardening";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { email, password, confirmPassword, accountType, fullName, designation, company } = body;
+    const rateLimited = enforceApiRateLimit(req, "signup", 10, 15 * 60);
+    if (rateLimited) return rateLimited;
 
-    // 1. Basic validation
+    const body = await req.json();
+    const {
+      email,
+      password,
+      confirmPassword,
+      accountType,
+      fullName,
+      designation,
+      company,
+      confirmMinimumAge,
+      acceptLegalTerms,
+      marketingOptIn,
+    } = body;
+
+    // 1. Basic validation & DPDP Age Eligibility / Consent Checks
+    if (confirmMinimumAge !== true) {
+      return NextResponse.json(
+        {
+          error:
+            "Cognalyze accounts are intended for users 18 years of age or older. You must confirm minimum age eligibility before creating an account.",
+          code: "AGE_ELIGIBILITY_REQUIRED",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (acceptLegalTerms !== true) {
+      return NextResponse.json(
+        {
+          error: "Please review and accept the Terms of Service and Privacy Policy to continue.",
+          code: "LEGAL_CONSENT_REQUIRED",
+        },
+        { status: 400 }
+      );
+    }
     if (!email || typeof email !== "string" || !email.includes("@")) {
       return NextResponse.json({ error: "A valid email address is required." }, { status: 400 });
     }
@@ -67,17 +111,19 @@ export async function POST(req: NextRequest) {
     const existing = getUserByEmail(email);
     if (existing) {
       if (existing.status === "EMAIL_PENDING") {
-        return NextResponse.json(
+        const pendingToken = createPendingVerificationToken(existing.id, existing.accountType);
+        const res = NextResponse.json(
           {
             error: "Your account exists but your email hasn't been verified yet.",
             code: "ACCOUNT_EXISTS_UNVERIFIED",
-            userId: existing.id,
             email: existing.email,
             accountType: existing.accountType,
             nextUrl: `/verify-email?role=${existing.accountType}`
           },
           { status: 409 }
         );
+        res.cookies.set("cognalyze_verify_pending", pendingToken, getAuthCookieOptions(30 * 60, true));
+        return res;
       }
 
       return NextResponse.json(
@@ -153,13 +199,20 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 7. Establish Session
-    const session = createSession(user.id, effectiveAccountType);
+    // 6b. Record versioned age-assurance, legal acknowledgement & separate optional marketing opt-in
+    recordRegistrationAgeAndLegalConsent(user.id, {
+      minimumAgeConfirmed: true,
+      termsAccepted: true,
+      privacyAccepted: true,
+    });
+    setMarketingEmailOptIn(user.email, Boolean(marketingOptIn));
+
+    // 7. Issue signed verification-pending cookie (no active dashboard session until OTP verification completes)
+    const pendingToken = createPendingVerificationToken(user.id, effectiveAccountType);
     await saveStoreToCloud();
 
     const res = NextResponse.json({
       success: true,
-      userId: user.id,
       user: {
         id: user.id,
         email: user.email,
@@ -176,26 +229,15 @@ export async function POST(req: NextRequest) {
         delivered: emailResult.success,
         notice: emailResult.success
           ? `Verification code sent to ${user.email}.`
-          : (emailResult.error || "Email delivery failed.")
+          : "Email verification dispatch queued."
       }
     });
 
-    res.cookies.set("cognalyze_session", session.token, {
-      path: "/",
-      httpOnly: true,
-      sameSite: "lax",
-      maxAge: 30 * 24 * 60 * 60
-    });
-
-    res.cookies.set("cognalyze_role", effectiveAccountType, {
-      path: "/",
-      sameSite: "lax",
-      maxAge: 30 * 24 * 60 * 60
-    });
+    res.cookies.set("cognalyze_verify_pending", pendingToken, getAuthCookieOptions(30 * 60, true));
+    res.cookies.set("cognalyze_role", effectiveAccountType, getAuthCookieOptions(30 * 24 * 60 * 60, false));
 
     return res;
   } catch (err: any) {
-    console.error("Signup error:", err);
-    return NextResponse.json({ error: err.message || "Failed to create account." }, { status: 500 });
+    return safeErrorResponse("Failed to create account.", err, 500, "SIGNUP_ERROR");
   }
 }

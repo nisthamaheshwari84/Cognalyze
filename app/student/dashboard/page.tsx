@@ -11,6 +11,7 @@ import EditStudentDnaModal from "@/components/student/overview/EditStudentDnaMod
 import UpdateProfileModal from "@/components/student/overview/UpdateProfileModal";
 import OpportunityMatchModal from "@/components/student/overview/OpportunityMatchModal";
 import AuthPromptModal from "@/components/auth/AuthPromptModal";
+import UnifiedIntelligenceCockpit from "@/components/student/overview/UnifiedIntelligenceCockpit";
 import { StudentDNAProfile } from "@/lib/intelligence/student-intelligence";
 import { CalendarEventItem } from "@/app/api/student/calendar/route";
 
@@ -403,6 +404,9 @@ export default function StudentDashboardOverview() {
           </div>
         </div>
 
+        {/* ── UNIFIED CAREER INTELLIGENCE OS COCKPIT ── */}
+        <UnifiedIntelligenceCockpit isDark={isDark} isAuthenticated={isAuthenticated} />
+
         {/* ── GUEST EXPLORATION BANNER (When unauthenticated) ── */}
         {!isAuthenticated && !loading && (
           <div
@@ -582,12 +586,12 @@ export default function StudentDashboardOverview() {
           </div>
 
           {/* Action / Progress Control */}
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 12 }}>
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 12, width: "min(220px, 100%)", maxWidth: "100%" }}>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, width: "100%" }}>
               <div style={{ fontSize: 12, fontWeight: 600, color: isDark ? "#8292A8" : "#667085" }}>
                 DNA Progress: <strong style={{ color: isDark ? "#F2F6FC" : "#162A43" }}>{dnaStatus.completionPercentage}%</strong>
               </div>
-              <div style={{ width: 180, height: 6, background: isDark ? "#16283F" : "#E4E1DA", borderRadius: 3, overflow: "hidden" }}>
+              <div style={{ width: "min(180px, 100%)", height: 6, background: isDark ? "#16283F" : "#E4E1DA", borderRadius: 3, overflow: "hidden" }}>
                 <div
                   style={{
                     height: "100%",
@@ -897,7 +901,7 @@ export default function StudentDashboardOverview() {
           </div>
 
           {/* Right: Real Profile Status */}
-          <div style={{ textAlign: "right", minWidth: 220, marginLeft: "auto" }}>
+          <div className="text-left sm:text-right sm:ml-auto w-full sm:w-auto sm:min-w-[220px]">
             <span
               style={{
                 fontSize: 11,
@@ -962,7 +966,7 @@ export default function StudentDashboardOverview() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
             gap: 16
           }}
         >
@@ -1262,7 +1266,7 @@ export default function StudentDashboardOverview() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
             gap: 16
           }}
         >
@@ -1281,7 +1285,7 @@ export default function StudentDashboardOverview() {
             }}
           >
             <div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6, marginBottom: 14 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ fontSize: 16 }}>↗</span>
                   <h3 style={{ fontSize: 15, fontWeight: 600, color: isDark ? "#F2F6FC" : "#162A43", margin: 0 }}>
@@ -1496,7 +1500,7 @@ export default function StudentDashboardOverview() {
             }}
           >
             <div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6, marginBottom: 14 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ fontSize: 16 }}>🎯</span>
                   <h3 style={{ fontSize: 15, fontWeight: 600, color: isDark ? "#F2F6FC" : "#162A43", margin: 0 }}>

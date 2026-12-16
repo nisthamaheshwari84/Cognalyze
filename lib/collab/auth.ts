@@ -5,8 +5,9 @@
 
 import { NextRequest } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { supabase, isSupabaseAvailable } from "../supabase";
+import { supabaseAdmin, isSupabaseAvailable } from "../supabase";
 import { getAuthenticatedContext } from "../auth/server";
+import { isTestRuntime } from "../env";
 
 export interface CollabUser {
   id: string; // Canonical Candidate / User ID
@@ -17,15 +18,17 @@ export interface CollabUser {
 }
 
 export async function getCollabUser(req: NextRequest): Promise<CollabUser | null> {
-  // 1. Check test / development override headers first (for automated tests)
-  const testUserId = req.headers.get("x-test-user-id");
-  const testRole = req.headers.get("x-test-role") as "student" | "recruiter" | "admin" | null;
-  if (testUserId && testRole) {
-    return {
-      id: testUserId,
-      role: testRole,
-      name: testRole === "recruiter" ? "Test Recruiter" : "Test Student",
-    };
+  // 1. Test-runtime-only override headers (strictly disabled in production/live server)
+  if (isTestRuntime()) {
+    const testUserId = req.headers.get("x-test-user-id");
+    const testRole = req.headers.get("x-test-role") as "student" | "recruiter" | "admin" | null;
+    if (testUserId && testRole) {
+      return {
+        id: testUserId,
+        role: testRole,
+        name: testRole === "recruiter" ? "Test Recruiter" : "Test Student",
+      };
+    }
   }
 
   // 2. Attempt Clerk authentication
@@ -36,8 +39,8 @@ export async function getCollabUser(req: NextRequest): Promise<CollabUser | null
     if (clerkUserId) {
       // Query candidate identity from Supabase by clerk_user_id
       const available = await isSupabaseAvailable();
-      if (available && supabase) {
-        const { data: cand } = await supabase
+      if (available && supabaseAdmin) {
+        const { data: cand } = await supabaseAdmin
           .from("candidates")
           .select("id, role, name, email")
           .eq("clerk_user_id", clerkUserId)
@@ -79,15 +82,6 @@ export async function getCollabUser(req: NextRequest): Promise<CollabUser | null
     }
   } catch {}
 
-  // 4. Fallback for demo student / recruiter via authorization bearer or cookie if present
-  const demoRoleCookie = req.cookies.get("cognalyze_role")?.value;
-  if (demoRoleCookie === "recruiter" || demoRoleCookie === "student") {
-    return {
-      id: demoRoleCookie === "recruiter" ? "recruiter-demo" : "student-demo",
-      role: demoRoleCookie,
-      name: demoRoleCookie === "recruiter" ? "Demo Recruiter" : "Demo Student",
-    };
-  }
-
+  // Never trust unsigned cognalyze_role cookie as authentication authority.
   return null;
 }

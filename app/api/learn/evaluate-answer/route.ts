@@ -3,9 +3,16 @@ import {
   evaluateFreeTextExplanation,
   FreeTextEvaluationRequest
 } from "@/lib/skills/learn/socratic-evaluator";
+import { requireAuth } from "@/lib/auth/server";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuth(req);
+    if (auth instanceof NextResponse) return auth;
+    const limited = enforceApiRateLimit(req, "learn-eval-answer", 20, 60, auth.user.id);
+    if (limited) return limited;
+
     const body = await req.json();
     const { microConceptId, userExplanation, language = "en" } = body;
 

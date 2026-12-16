@@ -1929,7 +1929,7 @@ Final Answer: Total gross revenue from customers in Japan is $0.00 as there are 
                   {mlResult?.lossHistory ? (
                     <div>
                       {/* Simple SVG Sparkline for Loss Curve */}
-                      <svg width="100%" height="160" style={{ background: "#0D1726", borderRadius: 6, padding: 10 }}>
+                      <svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMid meet" width="100%" height="160" style={{ background: "#0D1726", borderRadius: 6, padding: 10 }}>
                         <polyline
                           fill="none"
                           stroke="#38BDF8"

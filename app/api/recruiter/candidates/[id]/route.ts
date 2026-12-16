@@ -7,6 +7,8 @@ import {
   addCandidateCorrection
 } from "@/lib/recruiter-store";
 import { screenCandidateAgainstRole, RecruiterCorrection } from "@/lib/screening/candidate-screening-engine";
+import { listActiveConsentGrants } from "@/lib/privacy/consent";
+import { getRecruiterDisclosedSkillVerificationSummary } from "@/lib/skills/v2/dna-lifecycle-bridge";
 
 export async function GET(
   req: Request,
@@ -46,10 +48,22 @@ export async function GET(
       }
     }
 
+    const candId = candidate?.id || id;
+    const grants = await listActiveConsentGrants(candId).catch(() => []);
+    const consentedByStudent = grants.some(
+      (g) =>
+        (g.granteeOrgId === recruiterOrgId || g.granteeOrgId === "*") &&
+        (g.scopes.includes("verified_claims") || g.scopes.includes("full_dossier"))
+    );
+    const skillVerificationSummary = getRecruiterDisclosedSkillVerificationSummary(candId, {
+      consentedByStudent,
+    });
+
     return NextResponse.json({
       success: true,
       candidate,
-      dossier: candidate?.screeningDossier || null
+      dossier: candidate?.screeningDossier || null,
+      skillVerificationSummary,
     });
   } catch (err: unknown) {
     return NextResponse.json({ success: false, error: err instanceof Error ? err.message : "Error" }, { status: 500 });

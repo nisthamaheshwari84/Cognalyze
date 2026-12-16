@@ -776,10 +776,10 @@ export default function AssessmentArenaPage() {
                 </div>
 
                 {/* In-Browser Editor - Preserved High-Contrast Deep Navy for Code readability */}
-                <div style={{ display: "flex", flexDirection: "column", background: "#0D1929", border: "1px solid #1E3A5F", borderRadius: 10, overflow: "hidden" }}>
+                <div style={{ display: "flex", flexDirection: "column", minWidth: 0, minHeight: 360, background: "#0D1929", border: "1px solid #1E3A5F", borderRadius: 10, overflow: "hidden" }}>
                   {/* Language bar */}
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 14px", borderBottom: "1px solid #1E3A5F", background: "#162A43" }}>
-                    <div style={{ display: "flex", gap: 6 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, padding: "8px 14px", borderBottom: "1px solid #1E3A5F", background: "#162A43" }}>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       {(["python", "javascript", "java", "cpp"] as const).map((lang) => (
                         <button
                           key={lang}

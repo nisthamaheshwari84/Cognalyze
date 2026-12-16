@@ -48,6 +48,7 @@ interface AuthStoreData {
   passwordResetTokens: PasswordResetToken[];
   usernameHistory: UsernameHistory[];
   sessions: AuthSession[];
+  revokedUserIds?: string[];
 }
 
 // ─── INITIAL DEMO SEED DATA (Isolated Generic Sandbox) ───
@@ -223,7 +224,7 @@ const initialData: AuthStoreData = {
   sessions: []
 };
 
-import { supabase } from "../supabase";
+import { supabaseAdmin } from "../supabase";
 import { isTestRuntime } from "@/lib/env";
 import { generateSecureId } from "@/lib/crypto-utils";
 
@@ -250,9 +251,9 @@ export async function syncStoreWithCloud(): Promise<void> {
   if (typeof window !== "undefined" || isTestRuntime()) return;
   try {
     const { isSupabaseAvailable } = await import("../supabase");
-    if (!(await isSupabaseAvailable())) return;
+    if (!(await isSupabaseAvailable()) || !supabaseAdmin) return;
 
-    const { data, error } = await supabase
+    const { data, error } = await supabaseAdmin
       .from("analyses")
       .select("full_report")
       .eq("recruiter_clerk_id", CLOUD_STORE_KEY)
@@ -483,11 +484,11 @@ export async function saveStoreToCloud(): Promise<{ success: boolean; error?: st
     } catch {}
 
     const { isSupabaseAvailable } = await import("../supabase");
-    if (!(await isSupabaseAvailable())) {
+    if (!(await isSupabaseAvailable()) || !supabaseAdmin) {
       return { success: true };
     }
 
-    const { data: existingRows, error: selectErr } = await supabase
+    const { data: existingRows, error: selectErr } = await supabaseAdmin
       .from("analyses")
       .select("id")
       .eq("recruiter_clerk_id", CLOUD_STORE_KEY)
@@ -500,7 +501,7 @@ export async function saveStoreToCloud(): Promise<{ success: boolean; error?: st
     }
 
     if (existingRows && existingRows.length > 0 && existingRows[0]?.id) {
-      const { error: updateErr } = await supabase
+      const { error: updateErr } = await supabaseAdmin
         .from("analyses")
         .update({
           full_report: store,
@@ -512,7 +513,7 @@ export async function saveStoreToCloud(): Promise<{ success: boolean; error?: st
         return { success: false, error: updateErr.message };
       }
     } else {
-      const { error: insertErr } = await supabase
+      const { error: insertErr } = await supabaseAdmin
         .from("analyses")
         .insert({
           recruiter_clerk_id: CLOUD_STORE_KEY,
@@ -1602,6 +1603,55 @@ export function purgeStudentProfileDataForUser(userId: string): {
   return { removedConnections, clearedSavedOpps, clearedTrackedApps };
 }
 
+/**
+ * Permanently erases a user account, sessions, profiles, verification tokens,
+ * and OAuth/integration links while leaving other users untouched.
+ */
+export function deleteUserAccountPermanently(userId: string): {
+  deletedUser: boolean;
+  revokedSessionsCount: number;
+  removedConnectionsCount: number;
+} {
+  if (!userId) return { deletedUser: false, revokedSessionsCount: 0, removedConnectionsCount: 0 };
+  loadStoreFromDisk();
+
+  const beforeUsers = store.users.length;
+  store.users = store.users.filter((u) => u.id !== userId);
+  const deletedUser = store.users.length < beforeUsers;
+
+  const beforeSessions = store.sessions.length;
+  for (const session of store.sessions) {
+    if (session.userId === userId) {
+      REVOKED_SESSION_IDS.add(session.id);
+    }
+  }
+  REVOKED_USER_IDS.add(userId);
+  if (!store.revokedUserIds) {
+    store.revokedUserIds = [];
+  }
+  if (!store.revokedUserIds.includes(userId)) {
+    store.revokedUserIds.push(userId);
+  }
+  store.sessions = store.sessions.filter((s) => s.userId !== userId);
+  const revokedSessionsCount = beforeSessions - store.sessions.length;
+
+  const beforeConns = store.connectedAccounts.length;
+  store.connectedAccounts = store.connectedAccounts.filter((c) => c.userId !== userId);
+  const removedConnectionsCount = beforeConns - store.connectedAccounts.length;
+
+  const removedProfileIds = new Set(
+    store.studentProfiles.filter((p) => p.userId === userId).map((p) => p.id)
+  );
+  store.studentProfiles = store.studentProfiles.filter((p) => p.userId !== userId);
+  store.recruiterProfiles = store.recruiterProfiles.filter((r) => r.userId !== userId);
+  store.emailVerifications = store.emailVerifications.filter((v) => v.userId !== userId);
+  store.passwordResetTokens = store.passwordResetTokens.filter((t) => t.userId !== userId);
+  store.usernameHistory = store.usernameHistory.filter((h) => !removedProfileIds.has(h.studentProfileId));
+
+  persistStoreToDisk();
+  return { deletedUser, revokedSessionsCount, removedConnectionsCount };
+}
+
 export function findUserByConnectedAccount(
   provider: "github" | "linkedin",
   providerUserId: string
@@ -1624,6 +1674,7 @@ function getSessionSigningSecret(): string {
 }
 
 const REVOKED_SESSION_IDS = new Set<string>();
+const REVOKED_USER_IDS = new Set<string>();
 
 function signSessionToken(payload: { id: string; userId: string; accountType: "student" | "recruiter"; expiresAt: string }): string {
   const data = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -1763,7 +1814,12 @@ export function getSessionByToken(token: string): AuthSession | null {
   // 1. Check in-memory store
   const inMemory = store.sessions.find(s => s.token === token);
   if (inMemory) {
-    if (new Date(inMemory.expiresAt).getTime() < now || REVOKED_SESSION_IDS.has(inMemory.id)) {
+    if (
+      new Date(inMemory.expiresAt).getTime() < now ||
+      REVOKED_SESSION_IDS.has(inMemory.id) ||
+      REVOKED_USER_IDS.has(inMemory.userId) ||
+      store.revokedUserIds?.includes(inMemory.userId)
+    ) {
       deleteSession(token);
       return null;
     }
@@ -1773,7 +1829,11 @@ export function getSessionByToken(token: string): AuthSession | null {
   // 2. Cryptographic recovery (survives cold starts, instance restarts, and serverless invocations)
   const verified = verifySignedSessionToken(token);
   if (verified) {
-    if (REVOKED_SESSION_IDS.has(verified.id)) {
+    if (
+      REVOKED_SESSION_IDS.has(verified.id) ||
+      REVOKED_USER_IDS.has(verified.userId) ||
+      store.revokedUserIds?.includes(verified.userId)
+    ) {
       return null;
     }
     const recovered: AuthSession = {

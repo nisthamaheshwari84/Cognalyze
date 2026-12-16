@@ -43,6 +43,7 @@ export async function syncComprehensionAssessmentToDNA(
     claim: `Demonstrated ${assessment.overallScore}% proficiency on ${challengeTitle} (${assessment.hiringSignal}).`,
     strength: assessment.overallScore / 100,
     timestamp: assessment.timestamp,
+    trustedServerVerified: true,
     metadata: {
       score: assessment.overallScore,
       type: "code_comprehension_lab",

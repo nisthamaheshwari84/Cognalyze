@@ -34,6 +34,8 @@ export default function MasterCurriculumSidebar({
   onSelectRole,
   isCollapsed,
   onToggleCollapse,
+  isMobileOpen = false,
+  onCloseMobile,
 }: MasterCurriculumSidebarProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTrackId, setActiveTrackId] = useState<"track_a_foundations" | "track_b_specialized">("track_a_foundations");
@@ -139,7 +141,7 @@ export default function MasterCurriculumSidebar({
   }, [activeTrackId, completedTopicIds]);
 
   // Collapsed Rail View on Desktop
-  if (isCollapsed) {
+  if (isCollapsed && !isMobileOpen) {
     return (
       <aside
         style={{
@@ -184,17 +186,18 @@ export default function MasterCurriculumSidebar({
   return (
     <aside
       style={{
-        width: 320,
+        width: "min(320px, calc(100vw - 24px))",
         flexShrink: 0,
         backgroundColor: "#FFFFFF",
         borderRight: "1px solid #E4E1DA",
         display: "flex",
         flexDirection: "column",
-        height: "calc(100vh - 56px)",
+        height: "calc(100dvh - 56px)",
         position: "sticky",
         top: 56,
-        zIndex: 25,
+        zIndex: 35,
       }}
+      className={isMobileOpen ? "max-lg:fixed max-lg:left-0 max-lg:top-[56px] max-lg:shadow-2xl" : "hidden lg:flex"}
     >
       {/* ── TOP CONTROLS: ROLE SELECTOR & COLLAPSE ── */}
       <div style={{ padding: "14px 16px 10px", borderBottom: "1px solid #E4E1DA", backgroundColor: "#FFFFFF" }}>
@@ -205,21 +208,43 @@ export default function MasterCurriculumSidebar({
               Career Pathway
             </span>
           </div>
-          <button
-            onClick={onToggleCollapse}
-            title="Collapse Sidebar"
-            style={{
-              background: "transparent",
-              border: "none",
-              color: "#667085",
-              cursor: "pointer",
-              fontSize: 12,
-              padding: "2px 6px",
-              borderRadius: 4,
-            }}
-          >
-            ◀
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <button
+              onClick={onToggleCollapse}
+              title="Collapse Sidebar"
+              className="hidden lg:inline-flex"
+              style={{
+                background: "transparent",
+                border: "none",
+                color: "#667085",
+                cursor: "pointer",
+                fontSize: 12,
+                padding: "2px 6px",
+                borderRadius: 4,
+              }}
+            >
+              ◀
+            </button>
+            {onCloseMobile && (
+              <button
+                onClick={onCloseMobile}
+                title="Close Curriculum Drawer"
+                className="inline-flex lg:hidden"
+                style={{
+                  background: "#F6F5F1",
+                  border: "1px solid #E4E1DA",
+                  borderRadius: 6,
+                  padding: "4px 9px",
+                  color: "#162A43",
+                  cursor: "pointer",
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                ✕
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Role Selector Dropdown */}

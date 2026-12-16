@@ -1,16 +1,23 @@
 import { NextResponse } from "next/server";
+import { requireRecruiterAuth, filterEntitiesByRecruiterOrg } from "@/lib/auth/server";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 import { getAllRoles, getAllCandidates } from "@/lib/recruiter-store";
 import { discoverRediscoveryCandidates } from "@/lib/recruiter/recruiter-intelligence";
 
 export async function GET(req: Request) {
   try {
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
     const { searchParams } = new URL(req.url);
     const roleId = searchParams.get("roleId");
 
-    const [roles, candidates] = await Promise.all([
+    const [rawRoles, rawCandidates] = await Promise.all([
       getAllRoles(),
       getAllCandidates()
     ]);
+    const roles = filterEntitiesByRecruiterOrg(rawRoles as any[], authCheck.auth) as any[];
+    const candidates = filterEntitiesByRecruiterOrg(rawCandidates, authCheck.auth);
 
     if (roleId) {
       const targetRole = roles.find((r) => r.id === roleId);

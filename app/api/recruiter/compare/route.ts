@@ -1,15 +1,21 @@
 import { NextResponse } from "next/server";
+import { requireRecruiterAuth } from "@/lib/auth/server";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
+import { safeErrorResponse } from "@/lib/security/http-hardening";
 import { compareCandidates, parseJDIntelligence, CandidateEvaluationSnapshot } from "@/lib/recruiter/decision-room-engine";
 
 export async function POST(req: Request) {
   try {
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
     const body = await req.json();
     const { roleId, roleTitle = "Software Engineer", trackId = "general_swe", jdText = "", candidates = [] } = body;
 
     if (!Array.isArray(candidates) || candidates.length === 0) {
       return NextResponse.json(
         { success: false, error: "An array of candidates is required for comparison.", code: "INVALID_CANDIDATES" },
-        { status: 400 }
+        { status: 400, headers: DNA_NO_STORE_HEADERS }
       );
     }
 
@@ -21,12 +27,9 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       comparisonMatrix: matrix,
-    });
+    }, { headers: DNA_NO_STORE_HEADERS });
   } catch (err: any) {
-    return NextResponse.json(
-      { success: false, error: err.message },
-      { status: 500 }
-    );
+    return safeErrorResponse("Comparison failed.", err, 500, "COMPARE_ERROR");
   }
 }
 

@@ -1,12 +1,28 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { executeJavascriptCode, TestCase } from "@/lib/simulation/oa-generator";
-import { exec } from "child_process";
+import { inspectCodeSecurity } from "@/lib/question-bank/execution-service";
+import { getAuthenticatedContext } from "@/lib/auth/server";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
+import { execFile } from "child_process";
 import fs from "fs";
 import path from "path";
 import os from "os";
+import crypto from "crypto";
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
+    const auth = await getAuthenticatedContext(req);
+    if (!auth?.user?.id) {
+      return NextResponse.json(
+        { error: "UNAUTHORIZED", message: "Sign-in required to execute simulation code." },
+        { status: 401, headers: DNA_NO_STORE_HEADERS }
+      );
+    }
+
+    const limited = enforceApiRateLimit(req, "sim-exec", 30, 60, auth.user.id);
+    if (limited) return limited;
+
     const body = await req.json();
     const {
       language = "javascript",
@@ -18,35 +34,52 @@ export async function POST(req: Request) {
     if (!code || typeof code !== "string" || code.trim().length === 0) {
       return NextResponse.json({
         passed: 0,
-        total: testCases.length,
+        total: Array.isArray(testCases) ? testCases.length : 0,
         logs: ["Error: No code submitted."],
         results: [],
-      });
+      }, { headers: DNA_NO_STORE_HEADERS });
     }
 
-    // 1. JavaScript execution
+    if (typeof functionName !== "string" || !/^[a-zA-Z_$][a-zA-Z0-9_$]{0,63}$/.test(functionName)) {
+      return NextResponse.json({ error: "Invalid function name identifier." }, { status: 400, headers: DNA_NO_STORE_HEADERS });
+    }
+
+    const secCheck = inspectCodeSecurity(code, String(language));
+    if (!secCheck.isSafe) {
+      return NextResponse.json(
+        {
+          passed: 0,
+          total: Array.isArray(testCases) ? testCases.length : 0,
+          logs: [`Security restriction: ${secCheck.reason || "Blocked dangerous API or module."}`],
+          results: [],
+        },
+        { status: 400, headers: DNA_NO_STORE_HEADERS }
+      );
+    }
+
+    // 1. JavaScript execution (vm-isolated)
     if (language === "javascript" || language === "js") {
       const outcome = executeJavascriptCode(code, functionName, testCases);
-      return NextResponse.json(outcome);
+      return NextResponse.json(outcome, { headers: DNA_NO_STORE_HEADERS });
     }
 
-    // 2. Python execution
+    // 2. Python execution (isolated mode -I)
     if (language === "python" || language === "py") {
       const outcome = await executePythonCode(code, functionName, testCases);
-      return NextResponse.json(outcome);
+      return NextResponse.json(outcome, { headers: DNA_NO_STORE_HEADERS });
     }
 
-    return NextResponse.json({ error: `Unsupported language: ${language}` }, { status: 400 });
+    return NextResponse.json({ error: "Unsupported language." }, { status: 400, headers: DNA_NO_STORE_HEADERS });
   } catch (err: any) {
-    console.error("[execute-code] Error:", err);
+    console.error("[execute-code] Error:", err?.message || err);
     return NextResponse.json(
       {
         passed: 0,
         total: 0,
-        logs: [`Execution system error: ${err.message}`],
+        logs: ["Execution failed cleanly."],
         results: [],
       },
-      { status: 500 }
+      { status: 500, headers: DNA_NO_STORE_HEADERS }
     );
   }
 }
@@ -62,7 +95,7 @@ async function executePythonCode(
   logs: string[];
 }> {
   const tmpDir = os.tmpdir();
-  const scriptPath = path.join(tmpDir, `oa_${Date.now()}_${Math.random().toString(36).slice(2)}.py`);
+  const scriptPath = path.join(tmpDir, `oa_${crypto.randomUUID()}.py`);
 
   const harness = `
 import json
@@ -128,7 +161,7 @@ print(json.dumps({
     fs.writeFileSync(scriptPath, harness, "utf8");
 
     return await new Promise((resolve) => {
-      exec(`python3 "${scriptPath}"`, { timeout: 3500 }, (error, stdout, stderr) => {
+      execFile("python3", ["-I", scriptPath], { timeout: 3500 }, (error, stdout, stderr) => {
         try {
           fs.unlinkSync(scriptPath);
         } catch {}

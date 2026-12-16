@@ -661,8 +661,8 @@ export default function PythonPracticeArena({
                   <div style={{ fontSize: 11, fontWeight: 700, color: "#162A43", marginBottom: 6 }}>
                     📐 Canonical Syntax Blueprint
                   </div>
-                  <div style={{ background: "#FAF9F6", border: "1px solid #E4E1DA", borderRadius: 6, padding: 12, fontFamily: "monospace", fontSize: 11, color: "#1E293B" }}>
-                    <pre style={{ margin: 0 }}>{activeSubtopic.syntaxBlueprint}</pre>
+                  <div style={{ background: "#FAF9F6", border: "1px solid #E4E1DA", borderRadius: 6, padding: 12, fontFamily: "monospace", fontSize: 11, color: "#1E293B", overflowX: "auto" }}>
+                    <pre style={{ margin: 0, overflowX: "auto" }}>{activeSubtopic.syntaxBlueprint}</pre>
                   </div>
                 </div>
 
@@ -676,12 +676,12 @@ export default function PythonPracticeArena({
                       <div style={{ background: "#F6F5F1", padding: "6px 12px", fontSize: 11, fontWeight: 700, color: "#162A43", borderBottom: "1px solid #E4E1DA" }}>
                         {ex.title}
                       </div>
-                      <div style={{ background: "#FAF9F6", padding: 12, fontFamily: "monospace", fontSize: 11, color: "#1E293B" }}>
-                        <pre style={{ margin: 0 }}>{ex.code}</pre>
+                      <div style={{ background: "#FAF9F6", padding: 12, fontFamily: "monospace", fontSize: 11, color: "#1E293B", overflowX: "auto" }}>
+                        <pre style={{ margin: 0, overflowX: "auto" }}>{ex.code}</pre>
                       </div>
-                      <div style={{ background: "#EAF4EE", borderTop: "1px solid #C8E4D3", padding: "8px 12px", fontSize: 11 }}>
+                      <div style={{ background: "#EAF4EE", borderTop: "1px solid #C8E4D3", padding: "8px 12px", fontSize: 11, overflowX: "auto" }}>
                         <strong style={{ color: "#2E7D5B" }}>✓ Verified Output:</strong>
-                        <pre style={{ margin: "4px 0 0", fontFamily: "monospace", color: "#2E7D5B" }}>{ex.expectedOutput}</pre>
+                        <pre style={{ margin: "4px 0 0", fontFamily: "monospace", color: "#2E7D5B", overflowX: "auto" }}>{ex.expectedOutput}</pre>
                       </div>
                     </div>
                   ))}
@@ -1226,9 +1226,9 @@ export default function PythonPracticeArena({
                   {activeConsoleTab === "stdout" && (
                     <div style={{ fontFamily: "monospace", fontSize: 11, color: "#1E293B" }}>
                       {execResult?.stdout ? (
-                        <pre style={{ margin: 0 }}>{execResult.stdout}</pre>
+                        <pre style={{ margin: 0, overflowX: "auto", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{execResult.stdout}</pre>
                       ) : execResult?.stderr ? (
-                        <pre style={{ margin: 0, color: "#C24141" }}>{execResult.stderr}</pre>
+                        <pre style={{ margin: 0, color: "#C24141", overflowX: "auto", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{execResult.stderr}</pre>
                       ) : (
                         <span style={{ color: "#667085" }}>Standard output is empty.</span>
                       )}

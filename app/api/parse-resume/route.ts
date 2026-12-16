@@ -73,6 +73,10 @@ async function extractTextFromDocx(buffer: Buffer): Promise<string> {
 // ============================================================
 export async function POST(req: NextRequest) {
   try {
+    const { enforceApiRateLimit } = await import("@/lib/security/http-hardening");
+    const limited = enforceApiRateLimit(req, "parse-resume", 15, 60);
+    if (limited) return limited;
+
     let filename = "resume.pdf";
     let mimeType = "application/pdf";
     let buffer: Buffer | null = null;
@@ -93,17 +97,33 @@ export async function POST(req: NextRequest) {
       }
 
       if (file) {
-        filename = file.name || "resume.pdf";
+        const { validateUploadedFile } = await import("@/lib/security/upload-guard");
+        const validated = await validateUploadedFile(file, {
+          maxBytes: 20 * 1024 * 1024,
+          allowedKinds: ["pdf", "docx", "txt", "image"],
+        });
+        if (!validated.ok || !validated.buffer) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: validated.status === 413 ? "file_too_large" : "unsupported_type",
+              userMessage: validated.error || "Unsupported or oversized file upload.",
+              text: "",
+            },
+            { status: validated.status || 400 }
+          );
+        }
+        filename = validated.safeFilename || "resume.pdf";
         mimeType =
           file.type ||
-          (filename.toLowerCase().endsWith(".pdf")
+          (validated.detectedKind === "pdf"
             ? "application/pdf"
-            : filename.toLowerCase().endsWith(".docx")
+            : validated.detectedKind === "docx"
             ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            : filename.toLowerCase().endsWith(".txt")
+            : validated.detectedKind === "txt"
             ? "text/plain"
-            : "application/octet-stream");
-        buffer = Buffer.from(await file.arrayBuffer());
+            : "image/png");
+        buffer = validated.buffer;
       }
     } else {
       // ── B. Handle application/json ──
@@ -335,8 +355,9 @@ export async function POST(req: NextRequest) {
         }
         targetCandidateId = authContext.user.id;
       } else if (authContext.user.accountType === "recruiter") {
-        // Authorized recruiter workflow
-        targetCandidateId = candidateId && candidateId !== "student-demo" ? candidateId : null;
+        // Recruiters must NEVER mutate arbitrary Student DNA records via parse-resume
+        // Recruiter resume intake updates recruiter-store dossiers through /api/recruiter/upload-resume
+        targetCandidateId = null;
       }
     }
 

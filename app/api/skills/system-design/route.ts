@@ -3,6 +3,9 @@ import { groqFetch } from "@/lib/groq";
 import { extractJSON, stripThinkTags } from "@/lib/ai/placement-intelligence";
 import { skillHubStore, SEED_SYSTEM_DESIGN_CHALLENGES } from "@/lib/skill-hub-store";
 import { recordCandidateAttempt } from "@/lib/skills/candidate-history";
+import { requireStudentOwnership } from "@/lib/auth/server";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
 export async function GET(req: NextRequest) {
   try {
@@ -21,6 +24,15 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const access = await requireStudentOwnership(req, body.candidateId, {
+      allowTestBypassWithoutCookie: true,
+    });
+    if (!access.ok) return access.response;
+    const candidateId = access.studentId;
+
+    const limited = enforceApiRateLimit(req, "system-design-post", 20, 60, candidateId);
+    if (limited) return limited;
+
     const {
       challengeId,
       candidateArchitecture,
@@ -31,8 +43,7 @@ export async function POST(req: NextRequest) {
       canvasGraph = { nodes: [], edges: [] },
       chaosDefense = "",
       hintsUsed = false,
-      track = "product_mid",
-      candidateId = "student-demo"
+      track = "product_mid"
     } = body;
 
     const challenge =

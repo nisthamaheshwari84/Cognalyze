@@ -1,10 +1,22 @@
 import { NextResponse } from "next/server";
+import { requireRecruiterAuth, isEntityOwnedByRecruiterOrg } from "@/lib/auth/server";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 import { getCandidateById, getRoleById, updateCandidateStage } from "@/lib/recruiter-store";
 import { generateWorkSampleTask, evaluateWorkSampleWithAI, WorkSampleMiniTask } from "@/lib/ai/work-sample";
 
 export async function POST(req: Request) {
   try {
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
     const { action, roleId, requirementId, candidateId, task, submissionText, triggerContext } = await req.json();
+
+    if (candidateId) {
+      const targetCand = await getCandidateById(candidateId);
+      if (targetCand && !isEntityOwnedByRecruiterOrg(targetCand, authCheck.auth)) {
+        return NextResponse.json({ success: false, error: "Candidate not found" }, { status: 404, headers: DNA_NO_STORE_HEADERS });
+      }
+    }
 
     if (action === "generate") {
       if (!roleId || !requirementId) {

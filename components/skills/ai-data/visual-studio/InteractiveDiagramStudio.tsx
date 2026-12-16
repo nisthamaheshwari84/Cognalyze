@@ -604,7 +604,7 @@ export default function InteractiveDiagramStudio({
             {/* Broadcasting Evaluation Result */}
             {broadcastingEval && (
               <div style={{ background: "#FFFFFF", padding: 16, borderRadius: 8, border: "1px solid #E4E1DA" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
                   <h4 style={{ margin: 0, fontSize: 14, fontWeight: 800, color: "#162A43" }}>
                     Trailing Dimension Alignment Rule (Right-to-Left)
                   </h4>
@@ -630,7 +630,8 @@ export default function InteractiveDiagramStudio({
                 )}
 
                 {/* Alignment Table */}
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, marginBottom: 14 }}>
+                <div className="cognalyze-table-wrap" style={{ marginBottom: 14 }}>
+                <table style={{ width: "100%", minWidth: 480, borderCollapse: "collapse", fontSize: 12 }}>
                   <thead>
                     <tr style={{ background: "#F6F5F1", textAlign: "left" }}>
                       <th style={{ padding: "8px 12px" }}>Axis</th>
@@ -654,6 +655,7 @@ export default function InteractiveDiagramStudio({
                     ))}
                   </tbody>
                 </table>
+                </div>
 
                 <div style={{ fontSize: 12, color: "#162A43", lineHeight: 1.5, background: "#FBFBFA", padding: 12, borderRadius: 6 }}>
                   💡 <strong>Engineering Note:</strong> {broadcastingEval.explanation}
@@ -666,7 +668,7 @@ export default function InteractiveDiagramStudio({
         {/* ── 4. SQL RELATIONAL JOIN VISUALIZER ── */}
         {activeDiagram === "sql_joins" && (
           <div>
-            <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+            <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
               {(["INNER", "LEFT", "RIGHT", "FULL", "CROSS"] as const).map(j => (
                 <button
                   key={j}
@@ -689,7 +691,7 @@ export default function InteractiveDiagramStudio({
 
             {sqlJoinEval && (
               <div style={{ background: "#FFFFFF", padding: 16, borderRadius: 8, border: "1px solid #E4E1DA" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
                   <div>
                     <h4 style={{ margin: 0, fontSize: 14, fontWeight: 800, color: "#162A43" }}>
                       Executed Live against SQLite In-Memory Database
@@ -708,7 +710,8 @@ export default function InteractiveDiagramStudio({
                 </div>
 
                 {/* Relational Table Output */}
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, marginBottom: 14 }}>
+                <div className="cognalyze-table-wrap" style={{ marginBottom: 14 }}>
+                <table style={{ width: "100%", minWidth: 460, borderCollapse: "collapse", fontSize: 12 }}>
                   <thead>
                     <tr style={{ background: "#F6F5F1", textAlign: "left" }}>
                       <th style={{ padding: "8px 12px" }}>emp_id</th>
@@ -739,6 +742,7 @@ export default function InteractiveDiagramStudio({
                     })}
                   </tbody>
                 </table>
+                </div>
               </div>
             )}
           </div>
@@ -795,7 +799,7 @@ export default function InteractiveDiagramStudio({
 
             {gdSim && (
               <div style={{ background: "#FFFFFF", padding: 16, borderRadius: 8, border: "1px solid #E4E1DA" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
                   <h4 style={{ margin: 0, fontSize: 14, fontWeight: 800, color: "#162A43" }}>
                     Loss Surface: J(θ) = (θ - 3)² + 1
                   </h4>
@@ -819,7 +823,7 @@ export default function InteractiveDiagramStudio({
 
                 {/* SVG Loss Curve Parabola & Trajectory */}
                 <div style={{ display: "flex", justifyContent: "center", marginBottom: 16 }}>
-                  <svg width="460" height="180" style={{ background: "#FBFBFA", borderRadius: 8, border: "1px solid #E4E1DA" }}>
+                  <svg viewBox="0 0 460 180" className="w-full max-w-[460px] h-auto" style={{ background: "#FBFBFA", borderRadius: 8, border: "1px solid #E4E1DA" }}>
                     {/* Parabola axis */}
                     <line x1="30" y1="150" x2="430" y2="150" stroke="#CBD5E1" strokeWidth="2" />
                     <line x1="230" y1="20" x2="230" y2="160" stroke="#CBD5E1" strokeWidth="1" strokeDasharray="4 4" />
@@ -854,7 +858,8 @@ export default function InteractiveDiagramStudio({
                 </div>
 
                 {/* Trajectory Steps Table */}
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
+                <div className="cognalyze-table-wrap">
+                <table style={{ width: "100%", minWidth: 440, borderCollapse: "collapse", fontSize: 11 }}>
                   <thead>
                     <tr style={{ background: "#F6F5F1", textAlign: "left" }}>
                       <th style={{ padding: "6px 10px" }}>Step</th>
@@ -876,6 +881,7 @@ export default function InteractiveDiagramStudio({
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             )}
           </div>

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { executeMentorTurn, MentorMode } from "@/lib/mentor/ai-mentor-service";
 import { createSuccessResponse, createFallbackResponse } from "@/lib/resilience/universal-contract";
 import { sanitizePromptInput } from "@/lib/resilience/security";
+import { requireStudentOwnership } from "@/lib/auth/server";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
 
 export async function POST(req: Request) {
   let body: any = {};
@@ -13,7 +15,7 @@ export async function POST(req: Request) {
   }
 
   const {
-    studentId = "student-demo",
+    studentId: requestedStudentId,
     message = "",
     mode = "all",
     history = []
@@ -23,6 +25,12 @@ export async function POST(req: Request) {
     mode?: MentorMode;
     history?: any[];
   } = body || {};
+
+  const access = await requireStudentOwnership(req, requestedStudentId);
+  if (!access.ok) return access.response;
+  const limited = enforceApiRateLimit(req, "ai-mentor-chat", 30, 60, access.studentId);
+  if (limited) return limited;
+  const studentId = access.studentId;
 
   const { cleanText } = sanitizePromptInput(typeof message === "string" ? message : "", 4000);
   const effectiveMessage = cleanText || "Hello, how can you help me today?";

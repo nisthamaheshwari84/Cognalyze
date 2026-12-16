@@ -19,6 +19,11 @@ import { QuestionItem, TestCase } from "@/lib/question-bank-types";
 import { executeSandboxTestSuite, SupportedLanguage } from "@/lib/interview/sandbox-client";
 import { synthesizeHybridComplexity, HybridComplexityReport } from "@/lib/interview/complexity-analyzer";
 import { executeSqlInSandbox } from "@/lib/skills/ai-data/sql-lab-engine";
+import {
+  getProductionSandboxUnavailableMessage,
+  SANDBOX_MINIMAL_ENV,
+  shouldRequireRemoteSandbox,
+} from "@/lib/security/code-sandbox-guard";
 
 export type ExecuteMode = "run" | "submit" | "conceptual" | "debug" | "mcq";
 
@@ -281,6 +286,7 @@ function executePythonLocal(
       timeout: 2500,
       maxBuffer: 1024 * 1024,
       encoding: "utf8",
+      env: SANDBOX_MINIMAL_ENV,
       stdio: ["pipe", "pipe", "pipe"],
     });
 
@@ -582,6 +588,26 @@ export async function executeQuestionSubmission(params: {
       },
       stdout: "",
       stderr: suite.compilationError || "",
+      executionTimeMs: Date.now() - startedAt,
+      complexityReport,
+    };
+  }
+
+  if (shouldRequireRemoteSandbox()) {
+    return {
+      success: false,
+      mode,
+      language: normLang,
+      verdict: "runtime_error",
+      executionSource: "local_sandbox",
+      passedPublic: 0,
+      totalPublic: allTests.filter((t) => !t.isHidden).length,
+      passedHidden: 0,
+      totalHidden: allTests.filter((t) => t.isHidden).length,
+      publicResults: [],
+      hiddenSummary: { executed: false, passedCount: 0, totalCount: 0 },
+      stdout: "",
+      stderr: getProductionSandboxUnavailableMessage(normLang),
       executionTimeMs: Date.now() - startedAt,
       complexityReport,
     };

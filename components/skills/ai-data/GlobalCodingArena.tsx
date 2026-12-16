@@ -294,9 +294,9 @@ export default function GlobalCodingArena({
       </div>
 
       {/* ── MAIN WORKSPACE: SPLIT PANE ── */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      <div className="flex-1 flex flex-col lg:flex-row lg:overflow-hidden">
         {/* LEFT COLUMN: Challenge Directory & Filters */}
-        <div className="w-full lg:w-80 border-r border-[#E4E1DA] bg-white p-4 flex flex-col gap-3 shrink-0 overflow-y-auto max-h-[calc(100vh-180px)]">
+        <div className="w-full lg:w-80 border-b lg:border-b-0 lg:border-r border-[#E4E1DA] bg-white p-4 flex flex-col gap-3 shrink-0 overflow-y-auto max-h-[340px] lg:max-h-[calc(100dvh-180px)]">
           {/* Search Box */}
           <div>
             <input
@@ -463,8 +463,8 @@ export default function GlobalCodingArena({
 
         {/* CENTER COLUMN: Problem Statement & Tabs */}
         {activeChallenge ? (
-          <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-            <div className="w-full lg:w-1/2 border-r border-[#E4E1DA] bg-white p-6 overflow-y-auto max-h-[calc(100vh-180px)] flex flex-col">
+          <div className="flex-1 flex flex-col lg:flex-row lg:overflow-hidden min-w-0">
+            <div className="w-full lg:w-1/2 min-w-0 border-b lg:border-b-0 lg:border-r border-[#E4E1DA] bg-white p-4 sm:p-6 overflow-y-auto lg:max-h-[calc(100dvh-180px)] flex flex-col">
               {/* Header */}
               <div className="pb-4 border-b border-[#E4E1DA] mb-4">
                 <div className="flex items-center justify-between mb-1.5">
@@ -613,9 +613,9 @@ export default function GlobalCodingArena({
             </div>
 
             {/* RIGHT COLUMN: Code Editor & Execution Runner */}
-            <div className="w-full lg:w-1/2 bg-stone-900 flex flex-col max-h-[calc(100vh-180px)] overflow-hidden">
+            <div className="w-full lg:w-1/2 min-w-0 bg-stone-900 flex flex-col min-h-[420px] lg:max-h-[calc(100dvh-180px)] overflow-hidden">
               {/* Editor Header Bar */}
-              <div className="bg-stone-800 px-4 py-2 flex items-center justify-between border-b border-stone-700 text-xs text-stone-300">
+              <div className="bg-stone-800 px-3 sm:px-4 py-2 flex items-center justify-between flex-wrap gap-2 border-b border-stone-700 text-xs text-stone-300">
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
                   <span className="font-mono font-bold text-white">solution.py</span>

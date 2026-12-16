@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedContext } from "@/lib/auth/server";
+import { requireRecruiterAuth, isEntityOwnedByRecruiterOrg } from "@/lib/auth/server";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
+import { safeErrorResponse } from "@/lib/security/http-hardening";
 import { getCandidateById, getRoleById } from "@/lib/recruiter-store";
 import {
   getRoleDNASnapshot,
@@ -12,15 +14,13 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await getAuthenticatedContext(req);
-    if (!auth) {
-      return NextResponse.json({ success: false, error: "Unauthorized. Please sign in." }, { status: 401 });
-    }
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
 
     const { id: candidateId } = await params;
     const candidate = await getCandidateById(candidateId);
-    if (!candidate) {
-      return NextResponse.json({ success: false, error: "Candidate not found." }, { status: 404 });
+    if (!candidate || !isEntityOwnedByRecruiterOrg(candidate, authCheck.auth)) {
+      return NextResponse.json({ success: false, error: "Candidate not found." }, { status: 404, headers: DNA_NO_STORE_HEADERS });
     }
 
     const roleId = candidate.appliedRoleId || "role-sde-platform";
@@ -45,18 +45,17 @@ export async function GET(
       });
     }
 
-    return NextResponse.json({
-      success: true,
-      candidateId,
-      roleId,
-      snapshot
-    });
-  } catch (error: any) {
-    console.error("GET /api/recruiter/candidates/[id]/dna-snapshot error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch candidate DNA snapshot." },
-      { status: 500 }
+      {
+        success: true,
+        candidateId,
+        roleId,
+        snapshot
+      },
+      { headers: DNA_NO_STORE_HEADERS }
     );
+  } catch (error: any) {
+    return safeErrorResponse("Failed to fetch candidate DNA snapshot.", error, 500, "SNAPSHOT_GET_ERROR");
   }
 }
 
@@ -65,15 +64,14 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const auth = await getAuthenticatedContext(req);
-    if (!auth) {
-      return NextResponse.json({ success: false, error: "Unauthorized. Please sign in." }, { status: 401 });
-    }
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+    const auth = authCheck.auth;
 
     const { id: candidateId } = await params;
     const candidate = await getCandidateById(candidateId);
-    if (!candidate) {
-      return NextResponse.json({ success: false, error: "Candidate not found." }, { status: 404 });
+    if (!candidate || !isEntityOwnedByRecruiterOrg(candidate, auth)) {
+      return NextResponse.json({ success: false, error: "Candidate not found." }, { status: 404, headers: DNA_NO_STORE_HEADERS });
     }
 
     const roleId = candidate.appliedRoleId || "role-sde-platform";
@@ -106,18 +104,17 @@ export async function POST(
       });
     }
 
-    return NextResponse.json({
-      success: true,
-      candidateId,
-      roleId,
-      snapshot: updatedSnapshot,
-      message: "Snapshot refreshed with historical audit revision log."
-    });
-  } catch (error: any) {
-    console.error("POST /api/recruiter/candidates/[id]/dna-snapshot error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to refresh candidate DNA snapshot." },
-      { status: 500 }
+      {
+        success: true,
+        candidateId,
+        roleId,
+        snapshot: updatedSnapshot,
+        message: "Snapshot refreshed with historical audit revision log."
+      },
+      { headers: DNA_NO_STORE_HEADERS }
     );
+  } catch (error: any) {
+    return safeErrorResponse("Failed to refresh candidate DNA snapshot.", error, 500, "SNAPSHOT_POST_ERROR");
   }
 }

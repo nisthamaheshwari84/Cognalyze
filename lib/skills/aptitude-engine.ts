@@ -1484,6 +1484,8 @@ export function randomizeAptitudeOptions(q: PreparedAptitudeQuestion | AptitudeQ
 
 // ── 5. SESSION GENERATION WITH STRICT ANTI-REPETITION ────────────────────────
 
+const SERVER_SERVED_APTITUDE_OPTIONS = new Map<string, string[]>();
+
 export function getAdaptiveAptitudeQuestions(options: {
   mode?: "practice" | "assessment" | "learn";
   companyTag?: string;
@@ -1573,8 +1575,13 @@ export function getAdaptiveAptitudeQuestions(options: {
     selected = pool.slice(0, 20);
   }
 
-  // 9. Randomize options for each question with integrity
-  return selected.map(randomizeAptitudeOptions);
+  // 9. Randomize options for each question with integrity and store served options server-side
+  const served = selected.map(randomizeAptitudeOptions);
+  const scopeCid = candidateId || "public-preview";
+  for (const q of served) {
+    SERVER_SERVED_APTITUDE_OPTIONS.set(`${scopeCid}:${q.id}`, q.options);
+  }
+  return served;
 }
 
 // ── 6. REAL EVALUATION ENGINE (NO HARDCODED SCORES) ──────────────────────────
@@ -1585,28 +1592,33 @@ export function evaluateAptitudeSubmission(payload: {
   timeSpentSeconds: number;
   questionIds: string[];
   answers: Record<string, any>;
-  questionKey?: Record<string, { correctIndex: number; correctText?: string; options: string[] }>;
 }) {
   const {
     candidateId = "student-demo",
     companyTag = "Placement Screening",
     timeSpentSeconds = 0,
     questionIds = [],
-    answers = {},
-    questionKey = {}
+    answers = {}
   } = payload;
 
+  // Server-only authoritative grading: never trust client-supplied answer keys
   const questionsToScore = questionIds.map(id => {
     const seed = MASTER_APTITUDE_QUESTION_BANK.find(q => q.id === id) ||
                  RICH_APTITUDE_QUESTION_BANK.find(q => q.id === id) ||
                  SEED_APTITUDE_QUESTIONS.find(q => q.id === id);
-    const key = questionKey[id];
+    const servedOptions = SERVER_SERVED_APTITUDE_OPTIONS.get(`${candidateId}:${id}`);
+    const options = servedOptions || seed?.options || [];
+    const correctText = seed ? seed.options[seed.correct_option_index] : "";
+    const resolvedCorrectIdx =
+      correctText && options.length > 0
+        ? Math.max(0, options.findIndex(o => o.trim() === correctText.trim()))
+        : seed?.correct_option_index ?? 0;
     return {
       id,
       seed,
-      correctIndex: key?.correctIndex !== undefined ? key.correctIndex : seed?.correct_option_index ?? 0,
-      correctText: key?.correctText || (seed ? seed.options[seed.correct_option_index] : ""),
-      options: key?.options || seed?.options || []
+      correctIndex: resolvedCorrectIdx,
+      correctText,
+      options
     };
   });
 

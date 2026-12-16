@@ -1571,7 +1571,9 @@ export default function StudentCalendarPage() {
           >
             <div
               style={{
-                width: 480,
+                width: "min(480px, calc(100vw - 24px))",
+                maxHeight: "90dvh",
+                overflowY: "auto",
                 backgroundColor: "#FFFFFF",
                 border: "1px solid #E4E1DA",
                 borderRadius: 12,
@@ -1774,7 +1776,9 @@ export default function StudentCalendarPage() {
           >
             <div
               style={{
-                width: 520,
+                width: "min(520px, calc(100vw - 24px))",
+                maxHeight: "90dvh",
+                overflowY: "auto",
                 backgroundColor: "#FFFFFF",
                 border: "1px solid #E4E1DA",
                 borderRadius: 12,

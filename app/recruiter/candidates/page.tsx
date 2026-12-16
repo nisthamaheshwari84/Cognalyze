@@ -815,7 +815,104 @@ Contradiction note:
 
             {/* Candidate Pool Table — SECTION 19 SPEC */}
             <div style={{ background: "var(--surface)", borderRadius: 10, border: "1px solid var(--border-subtle)", overflow: "hidden" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", fontSize: 13 }}>
+              {/* Mobile Stacked Cards (< md) */}
+              <div className="md:hidden divide-y divide-[var(--border-subtle)]">
+                {filteredCandidates.length === 0 ? (
+                  <div style={{ padding: "36px 16px", textAlign: "center", color: "var(--text-secondary)", fontSize: 13 }}>
+                    No candidates match the current role or filter settings.
+                  </div>
+                ) : (
+                  filteredCandidates.map((cand) => {
+                    const dossier = cand.screeningDossier;
+                    const counts = dossier?.coverageCounts;
+                    const isSelected = selectedCandidateIds.includes(cand.id);
+                    return (
+                      <div
+                        key={cand.id}
+                        style={{
+                          padding: 14,
+                          background: isSelected ? "#EFF4FE" : "transparent",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 10,
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                          <div style={{ display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0 }}>
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleSelectCandidate(cand.id)}
+                              style={{ cursor: "pointer", marginTop: 3 }}
+                            />
+                            <div style={{ minWidth: 0 }}>
+                              <Link
+                                href={`/recruiter/candidates/${cand.id}`}
+                                style={{ fontWeight: 700, color: "var(--brand-navy)", fontSize: 14, textDecoration: "none", display: "block" }}
+                              >
+                                {blindMode ? `Candidate #${cand.id.slice(-4).toUpperCase()}` : cand.name}
+                              </Link>
+                              <div style={{ fontSize: 11.5, color: "var(--text-secondary)", wordBreak: "break-word" }}>
+                                {blindMode ? "Contact redacted" : cand.email}
+                              </div>
+                            </div>
+                          </div>
+                          <div style={{ textAlign: "right", flexShrink: 0 }}>
+                            <div style={{ fontSize: 14, fontWeight: 700, color: "var(--brand-navy)" }}>
+                              {dossier?.overallCoverage === "STRONG EVIDENCE COVERAGE" ? "88%" : dossier?.overallCoverage === "PARTIAL EVIDENCE COVERAGE" ? "68%" : dossier?.overallCoverage === "LIMITED EVIDENCE" ? "52%" : "44%"}
+                            </div>
+                            <div style={{ fontSize: 10, color: "var(--text-secondary)" }}>Match</div>
+                          </div>
+                        </div>
+
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, fontSize: 11.5, color: "var(--text-secondary)" }}>
+                          <span>Signals: <strong style={{ color: "var(--text-primary)" }}>{counts?.supportedCount || 0}</strong></span>
+                          <span>•</span>
+                          <span>Skills: <strong style={{ color: "var(--brand-navy)" }}>{counts?.supportedCount || 0}/{counts?.totalAssessed || 0}</strong></span>
+                          <span>•</span>
+                          <span style={{ color: (counts?.notFoundCount || 0) > 0 ? "#B7791F" : "var(--color-success)", fontWeight: 600 }}>
+                            {counts?.notFoundCount || 0} open gaps
+                          </span>
+                        </div>
+
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                          <span
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 600,
+                              padding: "2px 7px",
+                              borderRadius: 5,
+                              background: (counts?.needsReviewCount || 0) > 0 ? "#FEF8EC" : "var(--color-success-bg)",
+                              color: (counts?.needsReviewCount || 0) > 0 ? "#B7791F" : "var(--color-success)",
+                              border: `1px solid ${(counts?.needsReviewCount || 0) > 0 ? "#F9E4B7" : "var(--color-success)"}`
+                            }}
+                          >
+                            {(counts?.needsReviewCount || 0) > 0 ? `${counts?.needsReviewCount} pending` : "✓ Verified"}
+                          </span>
+                          <button
+                            onClick={() => handleInspectDossier(cand)}
+                            style={{
+                              padding: "6px 12px",
+                              borderRadius: 7,
+                              background: "var(--brand-cobalt)",
+                              border: "none",
+                              color: "var(--surface)",
+                              fontSize: 12,
+                              fontWeight: 600,
+                              cursor: "pointer",
+                            }}
+                          >
+                            View Dossier →
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="hidden md:block" style={{ overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
+              <table style={{ width: "100%", minWidth: 820, borderCollapse: "collapse", textAlign: "left", fontSize: 13 }}>
                 <thead>
                   <tr style={{ background: "#FAF9F6", borderBottom: "1px solid var(--border-subtle)", color: "var(--text-secondary)" }}>
                     <th style={{ padding: "12px 16px", width: 44 }}>
@@ -976,6 +1073,7 @@ Contradiction note:
                   )}
                 </tbody>
               </table>
+              </div>
             </div>
           </div>
         )}
@@ -1933,11 +2031,11 @@ Contradiction note:
                   <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, textAlign: "left" }}>
                     <thead>
                       <tr style={{ background: "var(--bg-surface-inner)", borderBottom: "2px solid var(--border-subtle)" }}>
-                        <th style={{ padding: "14px 16px", width: 280, color: "var(--text-secondary)" }}>
+                        <th className="sticky left-0 z-10 bg-[var(--bg-surface-inner)]" style={{ padding: "12px 14px", minWidth: 165, width: 220, color: "var(--text-secondary)" }}>
                           Role Requirement
                         </th>
                         {comparisonData.candidates.map((c: any) => (
-                          <th key={c.id} style={{ padding: "14px 16px", color: "var(--text-primary)", minWidth: 240 }}>
+                          <th key={c.id} style={{ padding: "12px 14px", color: "var(--text-primary)", minWidth: 190 }}>
                             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                               <div style={{ fontSize: 14, fontWeight: 700 }}>
                                 {blindMode ? `Candidate #${c.id.slice(-4).toUpperCase()}` : c.name}

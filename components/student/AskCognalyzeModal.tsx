@@ -85,13 +85,14 @@ export default function AskCognalyzeModal({
       <div
         style={{
           width: "100%",
-          maxWidth: 680,
+          maxWidth: "min(680px, calc(100vw - 24px))",
+          maxHeight: "90dvh",
           backgroundColor: isDark ? "#0E1B2E" : "#FFFFFF",
           borderRadius: 16,
           border: `1px solid ${isDark ? "#223750" : "#E4E1DA"}`,
           boxShadow: isDark ? "0 20px 60px rgba(0, 0, 0, 0.8)" : "0 20px 60px rgba(22, 42, 67, 0.12)",
           color: isDark ? "#F2F6FC" : "#17191C",
-          overflow: "hidden",
+          overflowY: "auto",
           display: "flex",
           flexDirection: "column",
           fontFamily: "var(--font-inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif)"

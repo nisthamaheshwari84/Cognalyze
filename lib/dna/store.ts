@@ -28,6 +28,7 @@ import {
 import { evaluateStudentSkillIntelligence, EvaluatedCanonicalSkill } from "./skill-intelligence-engine";
 import { calculateStudentDNAMetrics, StudentDNAMetricsSummary } from "./metric-proof";
 import { evaluateRoleGaps, RoleGapAnalysisReport } from "./role-gap-engine";
+import { buildLayeredSkillDNAForStudent, LayeredSkillDNAProfile } from "@/lib/skills/v2/dna-lifecycle-bridge";
 
 export interface DNAAuditLog {
   id: string;
@@ -67,6 +68,7 @@ export interface FullStudentDNAResponse {
   };
   metricsProof?: StudentDNAMetricsSummary;
   roleGapIntelligence?: RoleGapAnalysisReport;
+  layeredSkillDNA?: LayeredSkillDNAProfile;
   evidence: DNAEvidence[];
   recentProofItems?: DNAEvidence[];
   auditLogs: DNAAuditLog[];
@@ -521,18 +523,13 @@ export async function addStudentEvidenceRecord(
   // 2. Fetch current list
   const currentList = await initializeUserEvidenceIfEmpty(userId);
 
-  // 3. Process new item through the evidence pipeline
-  const enrichedRaw: RawSourceData = { ...raw };
-  if (enrichedRaw.trustedServerVerified === undefined) {
-    if (
-      (enrichedRaw.sourceType === "assessment" || enrichedRaw.sourceType === "interview") &&
-      (enrichedRaw.metadata?.score !== undefined ||
-        enrichedRaw.extractedValue?.score !== undefined ||
-        (enrichedRaw.strength !== undefined && enrichedRaw.strength >= 0.8))
-    ) {
-      enrichedRaw.trustedServerVerified = true;
-    }
-  }
+  // 3. Process new item through the evidence pipeline.
+  // Never auto-promote unverified payloads to trustedServerVerified: true;
+  // server-graded subsystems must explicitly pass trustedServerVerified: true.
+  const enrichedRaw: RawSourceData = {
+    ...raw,
+    trustedServerVerified: raw.trustedServerVerified === true,
+  };
 
   const processedBatch = processEvidencePipeline([enrichedRaw]);
   if (processedBatch.length === 0) {
@@ -814,6 +811,7 @@ export async function getStudentDNAFull(
   const canonicalSkillIntelligence = evaluateStudentSkillIntelligence(userId, evidence, studentClaims);
   const metricsProof = await calculateStudentDNAMetrics(userId, evidence, studentClaims);
   const roleGapIntelligence = evaluateRoleGaps(userId, targetProfile, evidence, studentClaims);
+  const layeredSkillDNA = buildLayeredSkillDNAForStudent(userId, activeRoleKey);
 
   // Derive Profile Lifecycle Status honestly
   let profileStatus: DNAProfileLifecycleStatus = "NOT_STARTED";
@@ -852,6 +850,7 @@ export async function getStudentDNAFull(
     canonicalSkillIntelligence,
     metricsProof,
     roleGapIntelligence,
+    layeredSkillDNA,
     evidence,
     recentProofItems: evidence.slice(0, 5),
     auditLogs,

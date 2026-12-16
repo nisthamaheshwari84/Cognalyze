@@ -9,15 +9,17 @@ import {
   CommunicationCategory
 } from "@/lib/skills/communication-engine";
 import { getCandidateAttempts } from "@/lib/skills/candidate-history";
+import { requireStudentOwnership } from "@/lib/auth/server";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const mode = searchParams.get("mode") || "questions";
     const category = (searchParams.get("category") as CommunicationCategory | "all") || "all";
-    const candidateId = searchParams.get("candidateId") || "student-demo";
 
-    // 1. Learn Mode: Return 10 Structured Placement Lessons
+    // 1. Learn Mode: Return 10 Structured Placement Lessons (catalog)
     if (mode === "learn") {
       return NextResponse.json({
         success: true,
@@ -25,6 +27,12 @@ export async function GET(req: NextRequest) {
         lessons: COMMUNICATION_LESSONS
       });
     }
+
+    const access = await requireStudentOwnership(req, searchParams.get("candidateId"), {
+      allowTestBypassWithoutCookie: true,
+    });
+    if (!access.ok) return access.response;
+    const candidateId = access.studentId;
 
     // 2. Candidate History & Skill Progress
     if (mode === "history") {
@@ -87,9 +95,17 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const access = await requireStudentOwnership(req, body.candidateId, {
+      allowTestBypassWithoutCookie: true,
+    });
+    if (!access.ok) return access.response;
+    const candidateId = access.studentId;
+
+    const rateLimited = enforceApiRateLimit(req, "comm-eval-post", 20, 60, candidateId);
+    if (rateLimited) return rateLimited;
+
     const {
       action = "evaluate",
-      candidateId = "student-demo",
       questionId,
       promptId, // for backwards compatibility
       spokenText,
@@ -149,10 +165,13 @@ export async function POST(req: NextRequest) {
       durationSeconds
     });
 
-    return NextResponse.json({
-      success: true,
-      report
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        report
+      },
+      { headers: DNA_NO_STORE_HEADERS }
+    );
   } catch (err: any) {
     console.error("Error in communication POST evaluation:", err);
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

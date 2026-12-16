@@ -841,6 +841,14 @@ function mapToRanked(c: any, deep: any | null, idx: number): any {
 
 export async function POST(req: Request) {
   try {
+    const { requireRecruiterAuth } = await import("@/lib/auth/server");
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
+    const { enforceApiRateLimit } = await import("@/lib/security/http-hardening");
+    const limited = enforceApiRateLimit(req, "rank-candidates", 15, 60, authCheck.auth.user.id);
+    if (limited) return limited;
+
     const {
       jd,
       candidates,

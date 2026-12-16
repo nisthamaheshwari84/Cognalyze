@@ -6,6 +6,7 @@ import {
   generateAdaptiveRoadmap,
 } from "@/lib/skills/placement-profile-engine";
 import { PlacementIntelligenceService } from "@/lib/skills/placement-intelligence-engine";
+import { publishStudentIntelligenceEvent } from "@/lib/intelligence/unified-student-os";
 
 export async function GET(req: NextRequest) {
   try {
@@ -53,6 +54,16 @@ export async function POST(req: NextRequest) {
       ...body,
       fullName: body.fullName || auth.user.fullName || "",
       email: body.email || auth.user.email || "",
+    });
+
+    await publishStudentIntelligenceEvent({
+      studentId: userId,
+      eventType: "placement_profile_updated",
+      sourceModule: "placement_profile",
+      payload: {
+        targetRoles: updated.targetRoles,
+        targetCompanies: updated.targetCompanies,
+      },
     });
 
     const dashboard = await PlacementIntelligenceService.getInstance().getCompletePlacementDashboard(userId);

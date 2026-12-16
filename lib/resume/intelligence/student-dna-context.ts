@@ -140,6 +140,18 @@ export async function recordResumeAnalysisIntoStudentDna(params: {
         updatedAt: new Date().toISOString(),
       },
     });
+    const { publishStudentIntelligenceEvent } = await import("@/lib/intelligence/unified-student-os");
+    await publishStudentIntelligenceEvent({
+      studentId: params.candidateId,
+      eventType: "resume_updated",
+      sourceModule: "resume_intelligence",
+      idempotencyKey: `resume:${params.analysisId}`,
+      payload: {
+        analysisId: params.analysisId,
+        targetRole: params.targetRole,
+        overallScore: params.overallScore,
+      },
+    });
   } catch (err) {
     console.warn("[student-dna-context] Non-fatal Student DNA sync warning:", err);
   }

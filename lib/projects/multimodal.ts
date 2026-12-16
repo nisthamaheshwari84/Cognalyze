@@ -36,12 +36,13 @@ export async function analyzeSharedScreenFrame(params: {
   imageDataUrl: string;
   projectTitle: string;
   currentQuestion?: string;
+  contextMode?: "project_defence" | "skill_learning";
 }): Promise<{
   inspected: boolean;
   observation: string;
   providerUsed: string;
 }> {
-  const { imageDataUrl, projectTitle, currentQuestion } = params;
+  const { imageDataUrl, projectTitle, currentQuestion, contextMode = "project_defence" } = params;
   if (!imageDataUrl || !imageDataUrl.startsWith("data:image/")) {
     return {
       inspected: false,
@@ -59,7 +60,14 @@ export async function analyzeSharedScreenFrame(params: {
   }
 
   const groqKey = getFirstAvailableKey("GROQ_API_KEY");
-  const promptText = `You are inspecting a student's live shared screen during a technical project demonstration for "${projectTitle}".
+  const geminiKey = getFirstAvailableKey("GEMINI_API_KEY");
+  const promptText =
+    contextMode === "skill_learning"
+      ? `You are inspecting a student's live screen snapshot or code screenshot while learning "${projectTitle}".
+${currentQuestion ? `Student question: "${currentQuestion.slice(0, 350)}"` : ""}
+Describe clearly what code, UI output, error message, concept diagram, or exercise is literally visible on screen, and identify the exact part relevant to their question.
+CRITICAL RULE: Describe ONLY literally visible content on the image. Do NOT guess unseen lines or fabricate output. Keep it crisp (2-5 factual sentences).`
+      : `You are inspecting a student's live shared screen during a technical project demonstration for "${projectTitle}".
 ${currentQuestion ? `Evaluator context/question: "${currentQuestion.slice(0, 300)}"` : ""}
 Describe ONLY literally visible UI components, code, terminal logs, diagrams, errors, API responses, or architecture state shown on screen.
 CRITICAL RULE: Do NOT guess hidden backend code or fabricate unseen test results. Be concise (2-4 factual sentences).`;
@@ -90,7 +98,7 @@ CRITICAL RULE: Do NOT guess hidden backend code or fabricate unseen test results
               },
             ],
             temperature: 0.15,
-            max_tokens: 320,
+            max_tokens: 360,
           }),
           signal: AbortSignal.timeout(9000),
         });
@@ -101,7 +109,7 @@ CRITICAL RULE: Do NOT guess hidden backend code or fabricate unseen test results
           if (text) {
             return {
               inspected: true,
-              observation: sanitizeUntrustedCodeText(text, 1200),
+              observation: sanitizeUntrustedCodeText(text, 1400),
               providerUsed: `groq:${model}`,
             };
           }
@@ -111,6 +119,47 @@ CRITICAL RULE: Do NOT guess hidden backend code or fabricate unseen test results
       } catch {
         // Try next available vision model / fallback cleanly
       }
+    }
+  }
+
+  if (geminiKey) {
+    try {
+      const res = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${geminiKey}`,
+        },
+        body: JSON.stringify({
+          model: "gemini-1.5-flash",
+          messages: [
+            {
+              role: "user",
+              content: [
+                { type: "text", text: promptText },
+                { type: "image_url", image_url: { url: imageDataUrl } },
+              ],
+            },
+          ],
+          temperature: 0.15,
+          max_tokens: 360,
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const text = String(data?.choices?.[0]?.message?.content || "").trim();
+        if (text) {
+          return {
+            inspected: true,
+            observation: sanitizeUntrustedCodeText(text, 1400),
+            providerUsed: "gemini:gemini-1.5-flash",
+          };
+        }
+      }
+    } catch {
+      // Fallback cleanly to unavailable notice below
     }
   }
 

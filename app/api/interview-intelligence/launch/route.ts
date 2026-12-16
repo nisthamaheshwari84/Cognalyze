@@ -90,6 +90,16 @@ export async function POST(req: NextRequest) {
 
     const launchOrigin = getInterviewIntelligenceOrigin();
     const ssoSupported = await supportsSsoHandoff(launchOrigin);
+    if (!ssoSupported && process.env.NODE_ENV === "production") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "SSO_UNAVAILABLE",
+          message: "Signed Interview Intelligence SSO handoff is not configured in production.",
+        },
+        { status: 503, headers: NO_STORE_HEADERS }
+      );
+    }
     const launchMode = ssoSupported ? "sso_ticket" : "direct_student_bridge";
 
     return NextResponse.json(

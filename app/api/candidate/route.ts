@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { analyzeResumeIntelligence } from "@/lib/ai/resume-intelligence-engine";
+import { getAuthenticatedContext } from "@/lib/auth/server";
+import crypto from "crypto";
 
 export const maxDuration = 60;
 
@@ -78,12 +80,9 @@ export async function POST(req: Request) {
       },
     ];
 
-    // Generate an isolated candidate session ID to strictly prevent cross-user contamination
-    const cookieHeader = req.headers.get("cookie") || "";
-    const sessionCookie = cookieHeader.match(/cognalyze_session=([^;]+)/)?.[1];
-    const studentId = sessionCookie && sessionCookie.length >= 8
-      ? `user_${sessionCookie.slice(0, 16)}`
-      : `cand_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    // Resolve canonical authenticated user ID (or ephemeral anonymous preview scope without touching raw session tokens)
+    const auth = await getAuthenticatedContext(req);
+    const studentId = auth?.user?.id || `anon_${crypto.randomUUID()}`;
     try {
       const { recordStudentEvent } = await import("@/lib/intelligence/student-intelligence");
       const allExtractedSkills = (report.rewriter?.skills || []).flatMap((cat) =>

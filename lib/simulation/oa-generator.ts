@@ -332,17 +332,41 @@ export function executeJavascriptCode(
   let passedCount = 0;
   const logs: string[] = [];
 
+  if (!/^[a-zA-Z_$][a-zA-Z0-9_$]{0,63}$/.test(functionName)) {
+    return {
+      passed: 0,
+      total: testCases.length,
+      results: [],
+      logs: ["Invalid functionName identifier."],
+    };
+  }
+
   try {
-    // Wrap code in self-executing function returning the target function
+    const vm = require("node:vm") as typeof import("node:vm");
+    const { inspectCodeSecurity } = require("@/lib/question-bank/execution-service") as typeof import("@/lib/question-bank/execution-service");
+    const secCheck = inspectCodeSecurity(code, "javascript");
+    if (!secCheck.isSafe) {
+      return {
+        passed: 0,
+        total: testCases.length,
+        results: [],
+        logs: [`Security restriction: ${secCheck.reason || "Disallowed JavaScript construct."}`],
+      };
+    }
+
     const wrappedCode = `
-      ${code}
-      if (typeof ${functionName} === 'function') return ${functionName};
-      if (typeof subarraySum === 'function') return subarraySum;
-      if (typeof lengthOfLongestSubstring === 'function') return lengthOfLongestSubstring;
-      throw new Error('Function "${functionName}" is not defined or exported.');
+      "use strict";
+      (function() {
+        ${code}
+        if (typeof ${functionName} === 'function') return ${functionName};
+        if (typeof subarraySum === 'function') return subarraySum;
+        if (typeof lengthOfLongestSubstring === 'function') return lengthOfLongestSubstring;
+        throw new Error('Function "${functionName}" is not defined or exported.');
+      })();
     `;
 
-    const fn = new Function(wrappedCode)();
+    const sandbox = vm.createContext(Object.create(null));
+    const fn = vm.runInNewContext(wrappedCode, sandbox, { timeout: 1500 });
 
     testCases.forEach((tc) => {
       try {

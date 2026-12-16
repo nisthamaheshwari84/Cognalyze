@@ -93,9 +93,13 @@ export async function GET(req: NextRequest) {
     }
 
     // 4. Fresh Practice Question (Anti-Repetition Engine, Requirement 10)
-    if (mode === "practice_question") {
+    if (mode === "practice_question" || mode === "next_practice_question") {
+      const currentQId = searchParams.get("currentQuestionId");
       const excludeParam = searchParams.get("exclude");
-      const excludeIds = excludeParam ? excludeParam.split(",") : [];
+      const excludeIds = [
+        ...(excludeParam ? excludeParam.split(",") : []),
+        ...(currentQId ? [currentQId] : []),
+      ].filter(Boolean);
       const question = getNextCandidateQuestion(candidateId, "practice", {
         competencyId: competency || undefined,
         excludeIds

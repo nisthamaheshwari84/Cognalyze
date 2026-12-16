@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedContext } from "@/lib/auth/server";
 import { sanitizeConnectedAccountForClient } from "@/lib/dna/security-audit";
+import { verifyPendingVerificationToken } from "@/lib/security/http-hardening";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,36 @@ export async function GET(req: NextRequest) {
   try {
     const auth = await getAuthenticatedContext(req);
     if (!auth) {
+      const pendingToken = req.cookies.get("cognalyze_verify_pending")?.value;
+      const pendingClaims = verifyPendingVerificationToken(pendingToken);
+      if (pendingClaims) {
+        const { getUserById, getPendingVerificationByUserId } = await import("@/lib/auth/store");
+        const pendingUser = getUserById(pendingClaims.userId);
+        const pending = pendingUser ? getPendingVerificationByUserId(pendingUser.id) : null;
+        if (pendingUser && pendingUser.status === "EMAIL_PENDING") {
+          return NextResponse.json(
+            {
+              authenticated: false,
+              pendingVerificationOnly: true,
+              user: {
+                id: pendingUser.id,
+                email: pendingUser.email,
+                accountType: pendingUser.accountType,
+                status: pendingUser.status,
+                emailVerifiedAt: pendingUser.emailVerifiedAt,
+              },
+              pendingVerification: pending
+                ? {
+                    email: pending.email,
+                    expiresAt: pending.expiresAt,
+                    attemptCount: pending.attemptCount,
+                  }
+                : null,
+            },
+            { headers: NO_STORE_HEADERS }
+          );
+        }
+      }
       return NextResponse.json({ authenticated: false }, { headers: NO_STORE_HEADERS });
     }
 
@@ -51,9 +82,9 @@ export async function GET(req: NextRequest) {
       { headers: NO_STORE_HEADERS }
     );
   } catch (err: any) {
-    console.error("Session check error:", err);
+    console.error("Session check error:", err?.message || err);
     return NextResponse.json(
-      { authenticated: false, error: err.message },
+      { authenticated: false, error: "SESSION_CHECK_FAILED" },
       { status: 500, headers: NO_STORE_HEADERS }
     );
   }

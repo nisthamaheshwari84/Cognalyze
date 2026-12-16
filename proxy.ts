@@ -46,6 +46,14 @@ export function proxy(req: NextRequest) {
     pathname === "/about" ||
     pathname === "/terms" ||
     pathname === "/privacy" ||
+    pathname === "/cookies" ||
+    pathname === "/refund" ||
+    pathname === "/trust" ||
+    pathname === "/sitemap.xml" ||
+    pathname === "/robots.txt" ||
+    pathname.startsWith("/o/") ||
+    pathname.startsWith("/api/privacy/") ||
+    pathname.startsWith("/api/email/unsubscribe") ||
     pathname === "/login" ||
     pathname === "/signup" ||
     pathname.startsWith("/signup/") ||
@@ -59,7 +67,6 @@ export function proxy(req: NextRequest) {
     pathname.startsWith("/api/auth/") ||
     pathname.startsWith("/api/skills") ||
     pathname.startsWith("/api/recruitment") ||
-    pathname.startsWith("/api/simulation") ||
     pathname.startsWith("/api/parse-resume") ||
     pathname.startsWith("/api/build-resume") ||
     pathname.startsWith("/api/rewrite-resume") ||
@@ -67,17 +74,14 @@ export function proxy(req: NextRequest) {
     pathname.startsWith("/api/resume") ||
     pathname.startsWith("/api/candidate") ||
     pathname.startsWith("/api/split-resumes") ||
-    pathname.startsWith("/api/rank-candidates") ||
     pathname.startsWith("/api/student/ai-mentor") ||
     pathname.startsWith("/api/opportunities") ||
     pathname.startsWith("/api/recommendations") ||
-    pathname.startsWith("/api/internal/opportunities") ||
     pathname.startsWith("/api/interviews") ||
     pathname.startsWith("/api/reports") ||
     pathname.startsWith("/api/speech") ||
     pathname.startsWith("/api/code") ||
     pathname.startsWith("/api/qa") ||
-    pathname === "/api/audit" ||
     pathname === "/api/health" ||
     pathname.startsWith("/personalized-arena") ||
     pathname.startsWith("/_next/") ||
@@ -126,9 +130,29 @@ export function proxy(req: NextRequest) {
   const sbAccessToken = req.cookies.get("sb-access-token")?.value;
   const roleCookie = req.cookies.get("cognalyze_role")?.value;
   const hasValidSession = Boolean(
-    (sessionToken && (/^[a-f0-9]{64}$/i.test(sessionToken) || sessionToken.length >= 8)) ||
-      (sbAccessToken && sbAccessToken.length >= 16)
+    (sessionToken &&
+      ((sessionToken.includes(".") && sessionToken.length >= 32) || /^[a-f0-9]{64}$/i.test(sessionToken))) ||
+      (sbAccessToken && sbAccessToken.split(".").length === 3 && sbAccessToken.length >= 32)
   );
+
+  const shouldNoIndex =
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/student") ||
+    pathname.startsWith("/recruiter") ||
+    pathname.startsWith("/admin") ||
+    pathname === "/login" ||
+    pathname.startsWith("/signup") ||
+    pathname === "/verify-email" ||
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password" ||
+    pathname.startsWith("/secure-interview");
+
+  const applyRobotsHeader = (res: NextResponse) => {
+    if (shouldNoIndex) {
+      res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    }
+    return res;
+  };
 
   // If attempting to access strictly private student data without authentication
   if ((isPrivateStudentPath || isPrivateStudentApiPath) && !hasValidSession) {
@@ -167,9 +191,9 @@ export function proxy(req: NextRequest) {
     if (pathname === "/student") {
       const url = req.nextUrl.clone();
       url.pathname = "/student/dashboard";
-      return NextResponse.redirect(url);
+      return applyRobotsHeader(NextResponse.redirect(url));
     }
-    return NextResponse.next();
+    return applyRobotsHeader(NextResponse.next());
   }
 
   // ─── 4. ROLE-BASED ACCESS CONTROL (RBAC) FOR AUTHENTICATED USERS ──────────
@@ -204,17 +228,27 @@ export function proxy(req: NextRequest) {
       return NextResponse.redirect(url);
     }
   } else {
-    // Unauthenticated user hitting any other unlisted private route
+    // Unauthenticated user hitting unlisted API or explicitly protected private workspace
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
-    const loginUrl = req.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    loginUrl.searchParams.set("redirect", pathname);
-    return NextResponse.redirect(loginUrl);
+    const isProtectedWorkspace =
+      pathname.startsWith("/student") ||
+      pathname === "/student-dna" ||
+      pathname.startsWith("/recruiter") ||
+      pathname.startsWith("/admin");
+
+    if (isProtectedWorkspace) {
+      const loginUrl = req.nextUrl.clone();
+      loginUrl.pathname = "/login";
+      loginUrl.searchParams.set("redirect", pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+    // Unmatched public routes fall through cleanly to app/not-found.tsx (actual HTTP 404)
+    return NextResponse.next();
   }
 
-  return NextResponse.next();
+  return applyRobotsHeader(NextResponse.next());
 }
 
 export const config = {

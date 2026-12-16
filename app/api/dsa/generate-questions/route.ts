@@ -1,10 +1,17 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { groqFetch } from "@/lib/groq";
 import { extractJSON, stripThinkTags } from "@/lib/ai/placement-intelligence";
 import { addDsaProblem, DsaProblem } from "@/lib/dsa-store";
+import { requireAuth } from "@/lib/auth/server";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuth(req);
+    if (auth instanceof NextResponse) return auth;
+    const limited = enforceApiRateLimit(req, "dsa-gen-questions", 15, 60, auth.user.id);
+    if (limited) return limited;
+
     const body = await req.json().catch(() => ({}));
     const action = body.action || "generate_ai";
     const topicId = body.topicId || body.topic_id || "dynamic-programming";

@@ -10,6 +10,8 @@ import {
   getAllCurriculumQuestions,
   CSQuestionItem
 } from "@/lib/skills/cs-fundamentals-curriculum";
+import { requireStudentOwnership } from "@/lib/auth/server";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
 
 export async function GET(req: NextRequest) {
   try {
@@ -65,6 +67,15 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const access = await requireStudentOwnership(req, body.candidateId, {
+      allowTestBypassWithoutCookie: true,
+    });
+    if (!access.ok) return access.response;
+    const candidateId = access.studentId;
+
+    const limited = enforceApiRateLimit(req, "cs-interview-post", 25, 60, candidateId);
+    if (limited) return limited;
+
     const action = body.action || "interview_turn";
 
     // ── ACTION 1: "ask_assistant" (Learn Mode Q&A) ──────────────────────────
@@ -272,7 +283,6 @@ Be concise, incisive, and supportive like a senior principal engineer.`;
       questionId,
       questionText,
       candidateAnswer,
-      candidateId = "student-demo",
       subjectId = "dbms",
       trackSlug = "product_mid",
       turnIndex = 0

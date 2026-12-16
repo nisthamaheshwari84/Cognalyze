@@ -929,7 +929,7 @@ function VerdictModal({ verdict, onClose }: { verdict: FinalVerdict; onClose: ()
                     <div key={compName} style={{ padding: "12px 14px", background: "#FFFFFF", border: "1px solid #E4E1DA", borderRadius: 8 }}>
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
                         <span style={{ fontSize: 13, fontWeight: 700, color: "#162A43" }}>{compName.replace(/_/g, " ")}</span>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                           <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", background: compData.score >= 70 ? "#DCFCE7" : compData.score >= 50 ? "#FEF3C7" : "#FEE2E2", color: compData.score >= 70 ? "#166534" : compData.score >= 50 ? "#92400E" : "#991B1B", borderRadius: 4 }}>
                             {compData.rubricLevel}
                           </span>
@@ -2285,7 +2285,7 @@ export default function InterviewPage() {
           transition: "all 0.35s ease"
         }}>
           {identityPhoto ? (
-            <img src={identityPhoto} alt="Identity" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+            <img src={identityPhoto} alt="Verified candidate interview check-in photo" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
           ) : (
             <video
               ref={identityVideoRef}
@@ -2685,7 +2685,7 @@ export default function InterviewPage() {
         {activeSessionInfo && !activeSessionInfo.isCompleted && (
           <div style={{ padding: "16px 18px", background: "#EFF6FF", border: "1px solid #93C5FD", borderRadius: 8, marginBottom: 16, boxShadow: "0 2px 4px rgba(53, 106, 230, 0.08)" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <span style={{ fontSize: 16 }}>🔄</span>
                 <span style={{ fontSize: 13, fontWeight: 700, color: "#1E40AF" }}>Active Interview In Progress</span>
               </div>
@@ -2716,7 +2716,7 @@ export default function InterviewPage() {
         {activeSessionInfo && activeSessionInfo.isCompleted && (
           <div style={{ padding: "16px 18px", background: "#F0FDF4", border: "1px solid #86EFAC", borderRadius: 8, marginBottom: 16 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <span style={{ fontSize: 16 }}>🏆</span>
                 <span style={{ fontSize: 13, fontWeight: 700, color: "#166534" }}>Previous Interview Completed</span>
               </div>
@@ -2773,7 +2773,7 @@ export default function InterviewPage() {
 
   // ════════ ACTIVE INTERVIEW ════════
   return (
-    <div style={{ height: "100vh", background: "#0D1929", color: "#F1F5F9", fontFamily: "var(--font-inter, -apple-system, sans-serif)", display: "flex", flexDirection: "column", overflow: "hidden" }} onContextMenu={secureMode ? e => e.preventDefault() : undefined}>
+    <div style={{ height: "100dvh", background: "#0D1929", color: "#F1F5F9", fontFamily: "var(--font-inter, -apple-system, sans-serif)", display: "flex", flexDirection: "column", overflow: "hidden" }} onContextMenu={secureMode ? e => e.preventDefault() : undefined}>
       <style>{`
         @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
         @keyframes fadeIn{from{opacity:0}to{opacity:1}}
@@ -2817,8 +2817,8 @@ export default function InterviewPage() {
       )}
 
       {/* ── TOP BAR ── */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 20px", borderBottom: "1px solid #233752", flexShrink: 0, background: "#162A43" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, padding: "10px 14px", borderBottom: "1px solid #233752", flexShrink: 0, background: "#162A43" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#2E7D5B" }} />
           <span style={{ fontSize: 13, fontWeight: 600, color: "#FFFFFF" }}>Evaluation Studio{secureMode ? " 🛡️" : ""}</span>
           <div style={{ padding: "2px 8px", background: interviewExperienceMode === "practice" ? "rgba(53, 106, 230, 0.15)" : "rgba(194, 65, 65, 0.15)", border: `1px solid ${interviewExperienceMode === "practice" ? "rgba(53, 106, 230, 0.35)" : "rgba(194, 65, 65, 0.35)"}`, borderRadius: 5 }}>
@@ -2830,7 +2830,7 @@ export default function InterviewPage() {
             <span style={{ fontSize: 11, color: "#60A5FA", fontWeight: 600 }}>{stageHeader || sl}</span>
           </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           {scoring && <span style={{ fontSize: 11, color: "#60A5FA", animation: "blink 0.8s infinite" }}>● evaluating</span>}
           {buildingVerdict && <span style={{ fontSize: 11, color: "#FBBF24", animation: "blink 0.8s infinite" }}>● synthesizing verdict</span>}
           {buildingTrustReport && <span style={{ fontSize: 11, color: "#F87171", animation: "blink 0.8s infinite" }}>● compiling passport</span>}
@@ -2844,7 +2844,7 @@ export default function InterviewPage() {
       </div>
 
       {/* ── MAIN 3-COLUMN ── */}
-      <div style={{ flex: 1, display: "grid", gridTemplateColumns: "230px 1fr 240px", overflow: "hidden" }}>
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[230px_1fr_240px] lg:overflow-hidden overflow-y-auto">
 
         {/* LEFT */}
         <div style={{ borderRight: "1px solid #233752", display: "flex", flexDirection: "column", gap: 8, padding: 10, background: "#0B1422" }}>
@@ -2909,7 +2909,7 @@ export default function InterviewPage() {
         </div>
 
         {/* CENTER — Chat */}
-        <div style={{ display: "flex", flexDirection: "column", overflow: "hidden", background: "#0D1929" }}>
+        <div style={{ display: "flex", flexDirection: "column", overflow: "hidden", minWidth: 0, minHeight: 360, background: "#0D1929" }}>
           {mode === "voice" && (speaking || listening || transcript) && (
             <div style={{ padding: "8px 16px", background: "#111C2E", borderBottom: "1px solid #233752", flexShrink: 0, display: "flex", alignItems: "center", gap: 10 }}>
               <div style={{ display: "flex", gap: 3, alignItems: "flex-end" }}>
@@ -2968,10 +2968,10 @@ export default function InterviewPage() {
           </div>
 
           {/* Input */}
-          <div style={{ padding: "12px 16px", borderTop: "1px solid #233752", background: "#111C2E", flexShrink: 0 }}>
+          <div style={{ padding: "10px 14px max(12px, env(safe-area-inset-bottom))", borderTop: "1px solid #233752", background: "#111C2E", flexShrink: 0 }}>
             {interviewExperienceMode === "practice" && !ended && (
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10, padding: "8px 12px", background: "#1E293B", borderRadius: 7, border: "1px solid #334155" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <span style={{ fontSize: 13 }}>💡</span>
                   <span style={{ fontSize: 11, color: "#94A3B8" }}>
                     Guidance: <strong style={{ color: "#E2E8F0", textTransform: "capitalize" }}>{hintPreference.replace(/_/g, " ")}</strong>

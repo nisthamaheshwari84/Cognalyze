@@ -165,7 +165,7 @@ export class LinkVerificationEngine {
         const response = await safeFetch(url, {
           method: "GET",
           headers: {
-            "User-Agent": "CognalyzePlacementEngine/2.0 (+https://cognalyze.vercel.app)",
+            "User-Agent": "CognalyzePlacementEngine/2.0 (+https://cognalyze-gules.vercel.app)",
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
           },
           timeoutMs: 5000,

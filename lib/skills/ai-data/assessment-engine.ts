@@ -108,6 +108,47 @@ export function buildTopicAssessment(
   const c1 = concepts[1] || topic.practicalOutcome || topic.title;
   const diff: AssessmentDifficultyTier = difficultyOverride || (topic.difficulty as AssessmentDifficultyTier) || "intermediate";
 
+  const hashOffset = Array.from(topic.id).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const rotateTriple = (
+    rawOpts: Array<{ rawCorrect: boolean; text: string }>,
+    shift: number
+  ): { options: Array<{ id: string; text: string }>; correctOptionIds: string[] } => {
+    const ids = ["a", "b", "c"];
+    const rotated = rawOpts.map((_, idx) => rawOpts[(idx + shift) % rawOpts.length]);
+    const options = rotated.map((o, idx) => ({ id: ids[idx], text: o.text }));
+    const correctOptionIds = rotated
+      .map((o, idx) => (o.rawCorrect ? ids[idx] : ""))
+      .filter(Boolean);
+    return { options, correctOptionIds };
+  };
+
+  const mcqRotated = rotateTriple(
+    [
+      { rawCorrect: true, text: topic.contextAndIntuition.whyExists },
+      { rawCorrect: false, text: `${c0} eliminates the need for input validation or error handling entirely.` },
+      { rawCorrect: false, text: `${c0} is purely cosmetic and does not alter runtime behavior or data correctness.` },
+    ],
+    hashOffset % 3
+  );
+
+  const multiRotated = rotateTriple(
+    [
+      { rawCorrect: true, text: `Guard against common failure: ${topic.deepExplanation.commonMistakes[0] || "Invalid edge-case inputs"}` },
+      { rawCorrect: true, text: `Verify practical objective: ${topic.practicalOutcome}` },
+      { rawCorrect: false, text: "Skip automated assertions to minimize execution time in production." },
+    ],
+    (hashOffset + 1) % 3
+  );
+
+  const scenarioRotated = rotateTriple(
+    [
+      { rawCorrect: true, text: `Validate schema/types at entry, guard empty/null inputs, and benchmark ${c1} cleanly.` },
+      { rawCorrect: false, text: "Catch all exceptions silently (`except: pass`) and return zero metrics." },
+      { rawCorrect: false, text: "Duplicate inputs until batch size exceeds 10,000 rows." },
+    ],
+    (hashOffset + 2) % 3
+  );
+
   const items: AssessmentItem[] = [
     // 1. Conceptual MCQ (15 pts)
     {
@@ -118,12 +159,8 @@ export function buildTopicAssessment(
       conceptTag: c0,
       weightPoints: 15,
       prompt: `Core Concept Check (${topic.title}): Which engineering invariant directly explains why ${c0} is critical?`,
-      options: [
-        { id: "a", text: topic.contextAndIntuition.whyExists },
-        { id: "b", text: `${c0} eliminates the need for input validation or error handling entirely.` },
-        { id: "c", text: `${c0} is purely cosmetic and does not alter runtime behavior or data correctness.` },
-      ],
-      correctOptionIds: ["a"],
+      options: mcqRotated.options,
+      correctOptionIds: mcqRotated.correctOptionIds,
       rubricExplanation: topic.deepExplanation.english,
     },
     // 2. Multi-Select (15 pts)
@@ -135,12 +172,8 @@ export function buildTopicAssessment(
       conceptTag: c1,
       weightPoints: 15,
       prompt: `Select ALL valid statements / safeguards for ${topic.title} (choose 2):`,
-      options: [
-        { id: "a", text: `Guard against common failure: ${topic.deepExplanation.commonMistakes[0] || "Invalid edge-case inputs"}` },
-        { id: "b", text: `Verify practical objective: ${topic.practicalOutcome}` },
-        { id: "c", text: "Skip automated assertions to minimize execution time in production." },
-      ],
-      correctOptionIds: ["a", "b"],
+      options: multiRotated.options,
+      correctOptionIds: multiRotated.correctOptionIds,
       rubricExplanation: `Both handling edge-case traps and verifying the practical invariant (${topic.practicalOutcome}) are mandatory.`,
     },
     // 3. Output Prediction (15 pts)
@@ -172,12 +205,8 @@ export function buildTopicAssessment(
       conceptTag: `Applied ${c0}`,
       weightPoints: 15,
       prompt: `Scenario (${topic.title}): A production pipeline slows down or gives inconsistent results when handling empty batches and malformed records around ${c0}. Which concrete engineering fix applies first?`,
-      options: [
-        { id: "a", text: `Validate schema/types at entry, guard empty/null inputs, and benchmark ${c1} cleanly.` },
-        { id: "b", text: "Catch all exceptions silently (`except: pass`) and return zero metrics." },
-        { id: "c", text: "Duplicate inputs until batch size exceeds 10,000 rows." },
-      ],
-      correctOptionIds: ["a"],
+      options: scenarioRotated.options,
+      correctOptionIds: scenarioRotated.correctOptionIds,
       rubricExplanation: "Explicit validation + failing loudly on corrupt contracts prevents silent data corruption.",
     },
     // 5. Real Live Coding / Debugging (25 pts)
@@ -351,8 +380,9 @@ export async function evaluateTopicAssessmentSubmission(params: {
         });
       } else {
         const fn = item.entryFunction || "assess_transform";
+        const safeFn = /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(fn) ? fn : "assess_transform";
         const cases = item.testCases || [];
-        const harness = `${code}\nimport json\n_cases = json.loads(${JSON.stringify(JSON.stringify(cases))})\n_res = []\nif ${JSON.stringify(fn)} not in globals():\n    print("__ASMT_MISSING__")\nelse:\n    _f = globals()[${JSON.stringify(fn)}]\n    for tc in _cases:\n        try:\n            _act = _f(*tc["args"])\n            _res.append(_act == tc["expected"])\n        except Exception:\n            _res.append(False)\n    print("__ASMT_OK__:" + json.dumps(_res))\n`;
+        const harness = `${code}\nimport json\n_cases = json.loads(${JSON.stringify(JSON.stringify(cases))})\n_res = []\ntry:\n    _f = ${safeFn}\nexcept NameError:\n    _f = None\nif not callable(_f):\n    print("__ASMT_MISSING__")\nelse:\n    for tc in _cases:\n        try:\n            _act = _f(*tc["args"])\n            _res.append(_act == tc["expected"])\n        except Exception:\n            _res.append(False)\n    print("__ASMT_OK__:" + json.dumps(_res))\n`;
         const run = await executePythonInSandbox(harness);
         const out = run.stdout || "";
         const m = out.match(/__ASMT_OK__:(\[.*\])/);

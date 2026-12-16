@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRecruiterAuth } from "@/lib/auth/server";
 import { extractSemanticRoleFromJd, extractStructuredRoleFromJd } from "@/lib/roles/role-extractor";
 import { extractJdRequirements } from "@/lib/intelligence/jd-extractor";
+import { validateUploadedFile } from "@/lib/security/upload-guard";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
 export async function POST(req: NextRequest) {
   try {
@@ -9,6 +12,8 @@ export async function POST(req: NextRequest) {
     if (!authCheck.success) {
       return authCheck.response;
     }
+    const limited = enforceApiRateLimit(req, "recruiter-analyze-jd", 20, 60, authCheck.auth.user.id);
+    if (limited) return limited;
     let jdText = "";
     let fallbackTitle = "Software Engineer";
     const contentType = req.headers.get("content-type") || "";
@@ -23,12 +28,21 @@ export async function POST(req: NextRequest) {
       if (textParam && textParam.trim()) {
         jdText = textParam.trim();
       } else if (file) {
-        const buffer = Buffer.from(await file.arrayBuffer());
-        const fileName = file.name.toLowerCase();
+        const validated = await validateUploadedFile(file, {
+          maxBytes: 10 * 1024 * 1024,
+          allowedKinds: ["pdf", "docx", "txt"],
+        });
+        if (!validated.ok || !validated.buffer) {
+          return NextResponse.json(
+            { success: false, error: validated.error || "Unsupported job description file." },
+            { status: validated.status || 400, headers: DNA_NO_STORE_HEADERS }
+          );
+        }
+        const buffer = validated.buffer;
 
-        if (fileName.endsWith(".txt") || fileName.endsWith(".md") || fileName.endsWith(".json")) {
+        if (validated.detectedKind === "txt") {
           jdText = buffer.toString("utf-8");
-        } else if (fileName.endsWith(".pdf")) {
+        } else if (validated.detectedKind === "pdf") {
           try {
             const pdfParse = require("pdf-parse");
             const pdfData = await pdfParse(buffer);
@@ -36,8 +50,7 @@ export async function POST(req: NextRequest) {
           } catch (pdfErr) {
             jdText = buffer.toString("utf-8").replace(/[^\x20-\x7E\n]/g, " ");
           }
-        } else if (fileName.endsWith(".docx")) {
-          // DOCX XML string extraction fallback
+        } else if (validated.detectedKind === "docx") {
           const raw = buffer.toString("utf-8");
           const xmlMatches = raw.match(/<w:t[^>]*>([^<]+)<\/w:t>/g);
           if (xmlMatches && xmlMatches.length > 0) {
@@ -45,8 +58,6 @@ export async function POST(req: NextRequest) {
           } else {
             jdText = raw.replace(/[^\x20-\x7E\n]/g, " ");
           }
-        } else {
-          jdText = buffer.toString("utf-8");
         }
       }
     } else {

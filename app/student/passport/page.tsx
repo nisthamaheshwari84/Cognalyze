@@ -265,11 +265,11 @@ export default function StudentPassportPage() {
               <input
                 type="text"
                 readOnly
-                value={shareableLink || "https://cognalyze.vercel.app/passport/share/student-demo"}
+                value={shareableLink || "https://cognalyze-gules.vercel.app/passport/share/student-demo"}
                 style={{ flex: 1, padding: "8px 12px", borderRadius: 7, background: "#FAF9F6", border: "1px solid #E4E1DA", color: "#17191C", fontSize: 12, outline: "none" }}
               />
               <button
-                onClick={() => copyToClipboard(shareableLink || "https://cognalyze.vercel.app/passport/share/student-demo", "public")}
+                onClick={() => copyToClipboard(shareableLink || "https://cognalyze-gules.vercel.app/passport/share/student-demo", "public")}
                 style={{
                   padding: "8px 14px",
                   borderRadius: 7,
@@ -298,11 +298,11 @@ export default function StudentPassportPage() {
               <input
                 type="text"
                 readOnly
-                value={anonymousLink || "https://cognalyze.vercel.app/passport/share/student-demo?anon=true"}
+                value={anonymousLink || "https://cognalyze-gules.vercel.app/passport/share/student-demo?anon=true"}
                 style={{ flex: 1, padding: "8px 12px", borderRadius: 7, background: "#FAF9F6", border: "1px solid #E4E1DA", color: "#17191C", fontSize: 12, outline: "none" }}
               />
               <button
-                onClick={() => copyToClipboard(anonymousLink || "https://cognalyze.vercel.app/passport/share/student-demo?anon=true", "anon")}
+                onClick={() => copyToClipboard(anonymousLink || "https://cognalyze-gules.vercel.app/passport/share/student-demo?anon=true", "anon")}
                 style={{
                   padding: "8px 14px",
                   borderRadius: 7,

@@ -368,6 +368,28 @@ export async function commitMilestone5EvidenceToDNA(
 
   report.dnaSyncStatus = verifiedCommittedCount > 0 ? "COMMITTED" : "SKIPPED";
 
+  try {
+    const { publishStudentIntelligenceEvent } = await import("@/lib/intelligence/unified-student-os");
+    const avgScore =
+      evaluationResults.length > 0
+        ? Math.round(evaluationResults.reduce((acc, r) => acc + r.averageScore, 0) / evaluationResults.length)
+        : 70;
+    await publishStudentIntelligenceEvent({
+      studentId: candidateId,
+      eventType: "interview_completed",
+      sourceModule: "interview_arena",
+      idempotencyKey: `int:${report.sessionId}`,
+      payload: {
+        sessionId: report.sessionId,
+        role: report.targetRole,
+        score: avgScore,
+        feedback: `${verifiedCommittedCount} verified competencies recorded across mock interview.`,
+      },
+    });
+  } catch {
+    // Non-fatal unified sync
+  }
+
   return {
     success: true,
     verifiedCommittedCount,

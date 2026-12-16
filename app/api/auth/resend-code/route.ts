@@ -9,19 +9,33 @@ import {
   saveStoreToCloud
 } from "@/lib/auth/store";
 import { sendVerificationOtpEmail, EmailDispatchResult } from "@/lib/email/email-service";
+import { isTestRuntime } from "@/lib/env";
+import { enforceApiRateLimit, verifyPendingVerificationToken } from "@/lib/security/http-hardening";
 
 export async function POST(req: NextRequest) {
   try {
+    const limited = enforceApiRateLimit(req, "resend-code", 10, 15 * 60);
+    if (limited) return limited;
+
     await syncStoreWithCloud();
     const body = await req.json().catch(() => ({}));
-    let userId = body.userId;
+    let userId: string | undefined;
 
+    const sessionToken = req.cookies.get("cognalyze_session")?.value;
+    if (sessionToken) {
+      const session = getSessionByToken(sessionToken);
+      if (session) userId = session.userId;
+    }
     if (!userId) {
-      const sessionToken = req.cookies.get("cognalyze_session")?.value;
-      if (sessionToken) {
-        const session = getSessionByToken(sessionToken);
-        if (session) userId = session.userId;
-      }
+      const pendingToken = req.cookies.get("cognalyze_verify_pending")?.value;
+      const pendingClaims = verifyPendingVerificationToken(pendingToken);
+      if (pendingClaims) userId = pendingClaims.userId;
+    }
+    if (!userId && isTestRuntime() && typeof body.userId === "string" && body.userId) {
+      userId = body.userId;
+    }
+    if (body.userId && userId && body.userId !== userId) {
+      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     }
 
     if (!userId) {

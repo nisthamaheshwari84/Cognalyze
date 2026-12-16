@@ -283,7 +283,7 @@ export default function CandidateEvidencePassportPage() {
             <span style={{ color: "var(--brand-navy)", fontWeight: 700 }}>Evidence Passport</span>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
             {/* Blind Screening Toggle */}
             <button
               onClick={() => setBlindMode(!blindMode)}
@@ -646,7 +646,7 @@ export default function CandidateEvidencePassportPage() {
                 </div>
 
                 {/* 3. TWO COLUMNS: VERIFIED CAPABILITIES VS SELF-REPORTED (UNVERIFIED) CLAIMS */}
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 16 }}>
                   {/* LEFT: VERIFIED SKILLS */}
                   <div
                     style={{
@@ -1075,7 +1075,7 @@ export default function CandidateEvidencePassportPage() {
           </div>
 
           {riskAnalysis && (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 16 }}>
               {/* False Positive Risk */}
               <div style={{ background: "var(--surface)", border: "1px solid #F8D8A7", borderRadius: 10, padding: "18px 20px", boxShadow: "0 1px 3px rgba(0,0,0,0.02)" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>

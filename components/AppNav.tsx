@@ -58,6 +58,7 @@ export default function AppNav({ role = "student" }: AppNavProps) {
   const router = useRouter();
   const { isDark, toggleTheme } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -367,17 +368,18 @@ export default function AppNav({ role = "student" }: AppNavProps) {
           zIndex: 40,
           backgroundColor: isDark ? "#0A1626" : "#FFFFFF",
           borderBottom: `1px solid ${isDark ? "#223750" : "#E4E1DA"}`,
-          height: 56,
+          minHeight: 56,
           display: "flex",
-          alignItems: "center",
-          padding: "0 24px",
+          flexDirection: "column",
+          justifyContent: "center",
           boxShadow: isDark ? "0 1px 2px rgba(0, 0, 0, 0.3)" : "0 1px 2px rgba(16, 24, 40, 0.03)",
           transition: "background-color 150ms ease, border-color 150ms ease",
         }}
+        className="px-3 sm:px-6"
       >
-        <div style={{ width: "100%", maxWidth: 1440, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+        <div style={{ width: "100%", maxWidth: 1440, minHeight: 56, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           {/* Left: Sidebar Trigger + Logo + Page Title */}
-          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
             {/* Sidebar Trigger (Mobile & Desktop) */}
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -385,8 +387,9 @@ export default function AppNav({ role = "student" }: AppNavProps) {
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: 32,
-                height: 32,
+                width: 34,
+                height: 34,
+                flexShrink: 0,
                 borderRadius: 6,
                 border: `1px solid ${isDark ? "#1C3048" : "#E4E1DA"}`,
                 background: isDark ? "#142339" : "#F6F5F1",
@@ -408,18 +411,20 @@ export default function AppNav({ role = "student" }: AppNavProps) {
                 textDecoration: "none",
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 10,
+                gap: 8,
+                minWidth: 0,
               }}
             >
-              <CognalyzeLogo variant="symbol-only" size={28} priority />
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <CognalyzeLogo variant="symbol-only" size={26} priority />
+              <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
                 <span
                   style={{
-                    fontSize: 15,
                     fontWeight: 700,
                     letterSpacing: "-0.3px",
                     color: isDark ? "#FFFFFF" : "#162A43",
+                    whiteSpace: "nowrap",
                   }}
+                  className="text-[13px] sm:text-[15px]"
                 >
                   COGNALYZE
                 </span>
@@ -434,6 +439,7 @@ export default function AppNav({ role = "student" }: AppNavProps) {
                     border: `1px solid ${isDark ? "#1C3048" : "#E4E1DA"}`,
                     textTransform: "uppercase",
                   }}
+                  className="hidden min-[480px]:inline-flex"
                 >
                   {role}
                 </span>
@@ -441,7 +447,7 @@ export default function AppNav({ role = "student" }: AppNavProps) {
             </Link>
 
             {/* Subtle Divider */}
-            <div style={{ width: 1, height: 16, backgroundColor: isDark ? "#1C3048" : "#E4E1DA" }} className="hidden sm:block" />
+            <div style={{ width: 1, height: 16, backgroundColor: isDark ? "#1C3048" : "#E4E1DA" }} className="hidden lg:block" />
 
             {/* Page Context */}
             <span
@@ -449,8 +455,12 @@ export default function AppNav({ role = "student" }: AppNavProps) {
                 fontSize: 13,
                 fontWeight: 600,
                 color: isDark ? "#94A3B8" : "#667085",
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                maxWidth: 220,
               }}
-              className="hidden sm:block"
+              className="hidden lg:block"
             >
               {getPageTitle()}
             </span>
@@ -507,8 +517,30 @@ export default function AppNav({ role = "student" }: AppNavProps) {
             </div>
           </div>
 
-          {/* Right Tools: Role Toggle, Notifications, Profile */}
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          {/* Right Tools: Mobile Search, Role Toggle, Notifications, Profile */}
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+            {/* Mobile Search Toggle */}
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen((v) => !v)}
+              aria-label="Toggle Search"
+              title="Search candidates, roles, evidence"
+              style={{
+                alignItems: "center",
+                justifyContent: "center",
+                width: 32,
+                height: 32,
+                borderRadius: 6,
+                border: `1px solid ${isDark ? "#1C3048" : "#E4E1DA"}`,
+                backgroundColor: isDark ? "#142339" : "#F6F5F1",
+                color: isDark ? "#F1F5F9" : "#162A43",
+                cursor: "pointer",
+              }}
+              className="inline-flex md:hidden"
+            >
+              <Search size={14} />
+            </button>
+
             {/* Direct Post Feed Button */}
             <Link
               href="/post"
@@ -521,8 +553,8 @@ export default function AppNav({ role = "student" }: AppNavProps) {
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 5,
-                  height: 28,
-                  padding: "0 10px",
+                  height: 30,
+                  padding: "0 8px",
                   fontSize: 11,
                   fontWeight: 600,
                   borderRadius: 6,
@@ -535,7 +567,7 @@ export default function AppNav({ role = "student" }: AppNavProps) {
                 className="hover:bg-[#DCE7FB]"
               >
                 <span>📢</span>
-                <span>Post Feed</span>
+                <span className="hidden lg:inline">Post Feed</span>
               </button>
             </Link>
 
@@ -554,8 +586,8 @@ export default function AppNav({ role = "student" }: AppNavProps) {
                     display: "inline-flex",
                     alignItems: "center",
                     gap: 5,
-                    height: 28,
-                    padding: "0 9px",
+                    height: 30,
+                    padding: "0 8px",
                     fontSize: 11,
                     fontWeight: 600,
                     borderRadius: 6,
@@ -568,12 +600,19 @@ export default function AppNav({ role = "student" }: AppNavProps) {
                   title={`Switch to ${targetRole === "recruiter" ? "Recruiter" : "Student"} Workspace`}
                 >
                   <ArrowLeftRight size={11} color="#667085" />
-                  <span>
+                  <span className="hidden xl:inline">
                     {switching
                       ? "Switching..."
                       : activeUserRole === "recruiter"
                       ? "🎓 Student Mode"
                       : "🏢 Recruiter Mode"}
+                  </span>
+                  <span className="hidden min-[540px]:inline xl:hidden">
+                    {switching
+                      ? "..."
+                      : activeUserRole === "recruiter"
+                      ? "Student"
+                      : "Recruiter"}
                   </span>
                 </button>
               );
@@ -672,20 +711,21 @@ export default function AppNav({ role = "student" }: AppNavProps) {
                 </button>
               </div>
             ) : (
-              <div style={{ display: "flex", alignItems: "center", gap: 8, paddingLeft: 6, borderLeft: `1px solid ${isDark ? "#1C3048" : "#E4E1DA"}` }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, paddingLeft: 6, borderLeft: `1px solid ${isDark ? "#1C3048" : "#E4E1DA"}` }}>
                 <Link
                   href={`/login?redirect=${encodeURIComponent(pathname)}`}
                   style={{
                     fontSize: 12,
                     fontWeight: 600,
-                    padding: "6px 14px",
+                    padding: "6px 10px",
                     borderRadius: 6,
                     backgroundColor: isDark ? "#2563EB" : "#17191C",
                     color: "#FFFFFF",
                     textDecoration: "none",
                     display: "inline-flex",
                     alignItems: "center",
-                    gap: 6
+                    gap: 6,
+                    whiteSpace: "nowrap",
                   }}
                 >
                   <span>Sign In</span>
@@ -694,6 +734,55 @@ export default function AppNav({ role = "student" }: AppNavProps) {
             )}
           </div>
         </div>
+
+        {/* Expandable Mobile Search Strip (< 768px) */}
+        {mobileSearchOpen && (
+          <div
+            className="md:hidden pb-2.5 pt-1"
+            style={{ width: "100%", maxWidth: 1440, margin: "0 auto" }}
+          >
+            <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+              <Search
+                size={14}
+                style={{
+                  position: "absolute",
+                  left: 10,
+                  color: "#98A2B3",
+                  pointerEvents: "none",
+                }}
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && searchQuery.trim()) {
+                    const q = encodeURIComponent(searchQuery.trim());
+                    const targetUrl = role === "recruiter"
+                      ? `/recruiter/candidates?q=${q}`
+                      : `/student/opportunities?q=${q}`;
+                    setMobileSearchOpen(false);
+                    router.push(targetUrl);
+                  }
+                }}
+                placeholder="Search candidates, roles, evidence..."
+                style={{
+                  width: "100%",
+                  height: 36,
+                  paddingLeft: 32,
+                  paddingRight: 10,
+                  fontSize: 13,
+                  borderRadius: 7,
+                  border: `1px solid ${isDark ? "#263D57" : "#E4E1DA"}`,
+                  backgroundColor: isDark ? "#101F34" : "#F6F5F1",
+                  color: isDark ? "#EAF0F8" : "#17191C",
+                  outline: "none",
+                }}
+                autoFocus
+              />
+            </div>
+          </div>
+        )}
       </header>
 
       {/* ======================================================== */}
@@ -719,6 +808,8 @@ export default function AppNav({ role = "student" }: AppNavProps) {
               bottom: 0,
               width: 270,
               maxWidth: "85vw",
+              height: "100dvh",
+              paddingBottom: "max(12px, env(safe-area-inset-bottom))",
               backgroundColor: isDark ? "#0A1729" : "#162A43",
               color: "#FFFFFF",
               display: "flex",

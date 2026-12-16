@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useMemo } from "react";
+import React, { useRef, useMemo, useState, useEffect } from "react";
 import {
   EducationItem,
   ExperienceItem,
@@ -33,12 +33,46 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
   zoomScale,
 }) => {
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  const outerWrapRef = useRef<HTMLDivElement | null>(null);
+  const [availableWidth, setAvailableWidth] = useState<number>(0);
+  const [canvasContentHeight, setCanvasContentHeight] = useState<number>(0);
   const templateCss = getTemplateCss(doc.settings);
 
   // Geometry dimensions
   const isLetter = doc.settings.paperSize === "Letter";
   const sheetWidthMm = isLetter ? 215.9 : 210;
   const sheetMinHeightMm = isLetter ? 279.4 : 297;
+  const sheetWidthPx = sheetWidthMm * 3.779527559;
+
+  useEffect(() => {
+    const el = outerWrapRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width || 0;
+      setAvailableWidth(w);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      setCanvasContentHeight(el.scrollHeight || 0);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const effectiveScale = useMemo(() => {
+    if (!availableWidth) return zoomScale;
+    const usable = Math.max(240, availableWidth - 16);
+    const fit = usable / sheetWidthPx;
+    return availableWidth < sheetWidthPx * zoomScale + 16
+      ? Math.max(0.32, Math.min(zoomScale, fit))
+      : zoomScale;
+  }, [availableWidth, sheetWidthPx, zoomScale]);
 
   // Margin calculation in px (at 96 DPI: 1mm = 3.7795px)
   const spacingMode = doc.settings.sectionSpacing || 'normal';
@@ -1367,11 +1401,14 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
 
   return (
     <div
+      ref={outerWrapRef}
       style={{
+        width: "100%",
+        maxWidth: "100%",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        padding: "32px 16px 80px 16px",
+        padding: "16px 8px 96px",
         overflowX: "auto",
         minHeight: "100%",
       }}
@@ -1379,21 +1416,32 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
       {/* Template CSS Stylesheet */}
       <style dangerouslySetInnerHTML={{ __html: templateCss }} />
 
-      {/* Floating Canvas Sheet(s) — Overleaf / LaTeX Proportions */}
+      {/* Layout-Sized Outer Box prevents negative left-clipping or horizontal overflow on mobile */}
       <div
-        id="resume-live-canvas"
-        ref={canvasRef}
-        className={`resume-document template-${doc.settings.template}`}
         style={{
-          transform: `scale(${zoomScale})`,
-          transformOrigin: "top center",
-          transition: "transform 0.15s ease",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: 28,
+          width: Math.round(sheetWidthPx * effectiveScale),
+          minHeight: canvasContentHeight ? Math.round(canvasContentHeight * effectiveScale) : undefined,
+          maxWidth: "100%",
+          margin: "0 auto",
+          position: "relative",
         }}
       >
+        {/* Floating Canvas Sheet(s) — Overleaf / LaTeX Proportions */}
+        <div
+          id="resume-live-canvas"
+          ref={canvasRef}
+          className={`resume-document template-${doc.settings.template}`}
+          style={{
+            width: `${sheetWidthMm}mm`,
+            transform: `scale(${effectiveScale})`,
+            transformOrigin: "top left",
+            transition: "transform 0.15s ease",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 28,
+          }}
+        >
         {pages.map((page, pageIdx) => (
           <React.Fragment key={`page-${page.pageNumber}`}>
             {pageIdx > 0 && (
@@ -1447,6 +1495,7 @@ export const DocumentCanvas: React.FC<DocumentCanvasProps> = ({
             </div>
           </React.Fragment>
         ))}
+        </div>
       </div>
 
       <style jsx>{`

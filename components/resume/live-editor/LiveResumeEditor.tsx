@@ -278,7 +278,7 @@ export default function LiveResumeEditor({
       style={{
         display: "flex",
         flexDirection: "column",
-        height: "100vh",
+        height: "100dvh",
         backgroundColor: "#F6F5F1",
         color: "#17191C",
         fontFamily:
@@ -292,13 +292,15 @@ export default function LiveResumeEditor({
       {/* ========================================================= */}
       <header
         style={{
-          height: 52,
+          minHeight: 52,
           backgroundColor: "#FFFFFF",
           borderBottom: "1px solid #E4E1DA",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: "0 16px",
+          flexWrap: "wrap",
+          gap: 8,
+          padding: "8px 12px",
           zIndex: 40,
           flexShrink: 0,
         }}
@@ -574,14 +576,15 @@ export default function LiveResumeEditor({
         <main
           style={{
             flex: 1,
+            minWidth: 0,
             height: "100%",
             overflowY: "auto",
+            overflowX: "auto",
             backgroundColor: "#EFECE6",
             position: "relative",
-            display: "flex",
-            justifyContent: "center",
-            padding: "24px 16px 80px",
+            padding: "12px 8px 88px",
           }}
+          className="sm:p-4 sm:pb-24"
         >
           <DocumentCanvas
             document={document}
@@ -616,9 +619,13 @@ export default function LiveResumeEditor({
       <div
         style={{
           position: "absolute",
-          bottom: 20,
+          bottom: "max(16px, env(safe-area-inset-bottom))",
           left: "50%",
           transform: "translateX(-50%)",
+          maxWidth: "calc(100vw - 20px)",
+          overflowX: "auto",
+          WebkitOverflowScrolling: "touch",
+          scrollbarWidth: "none",
           display: "flex",
           alignItems: "center",
           gap: 6,
@@ -780,8 +787,8 @@ export default function LiveResumeEditor({
           <div
             style={{
               width: "100%",
-              maxWidth: "760px",
-              maxHeight: "85vh",
+              maxWidth: "min(760px, calc(100vw - 24px))",
+              maxHeight: "90dvh",
               backgroundColor: "#FFFFFF",
               borderRadius: "12px",
               boxShadow: "0 20px 45px rgba(0, 0, 0, 0.2)",
@@ -848,6 +855,8 @@ export default function LiveResumeEditor({
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
+                flexWrap: "wrap",
+                gap: 10,
               }}
             >
               <span style={{ fontSize: 12, color: "#667085" }}>
@@ -918,8 +927,8 @@ export default function LiveResumeEditor({
           <div
             style={{
               width: "100%",
-              maxWidth: "680px",
-              maxHeight: "85vh",
+              maxWidth: "min(680px, calc(100vw - 24px))",
+              maxHeight: "90dvh",
               backgroundColor: "#FFFFFF",
               borderRadius: "12px",
               boxShadow: "0 20px 45px rgba(0, 0, 0, 0.2)",

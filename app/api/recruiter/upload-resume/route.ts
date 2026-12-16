@@ -1,11 +1,18 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { requireRecruiterAuth } from "@/lib/auth/server";
+import { requireRecruiterAuth, getRecruiterOrgId } from "@/lib/auth/server";
 import { addCandidate, getAllRoles, MultiSourceCandidateProfile } from "@/lib/recruiter-store";
+import { validateUploadedFile } from "@/lib/security/upload-guard";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
 export async function POST(req: Request) {
   try {
     const authCheck = await requireRecruiterAuth(req);
     if (!authCheck.success) return authCheck.response;
+
+    const limited = enforceApiRateLimit(req, "recruiter-upload-resume", 20, 60, authCheck.auth.user.id);
+    if (limited) return limited;
 
     const contentType = req.headers.get("content-type") || "";
     let resumeText = "";
@@ -29,27 +36,35 @@ export async function POST(req: Request) {
       candidateName = manualName || "";
 
       if (file) {
-        uploadedFileName = file.name;
-        const buffer = Buffer.from(await file.arrayBuffer());
-        const fileName = file.name.toLowerCase();
+        const validated = await validateUploadedFile(file, {
+          maxBytes: 10 * 1024 * 1024,
+          allowedKinds: ["pdf", "docx", "txt"],
+        });
+        if (!validated.ok || !validated.buffer) {
+          return NextResponse.json(
+            { success: false, error: validated.error || "Unsupported or invalid file upload." },
+            { status: validated.status || 400, headers: DNA_NO_STORE_HEADERS }
+          );
+        }
+        uploadedFileName = validated.safeFilename || "Uploaded Resume.txt";
+        const buffer = validated.buffer;
 
-        if (fileName.endsWith(".txt") || fileName.endsWith(".json") || fileName.endsWith(".md")) {
+        if (validated.detectedKind === "txt") {
           resumeText = buffer.toString("utf-8");
-        } else if (fileName.endsWith(".pdf")) {
+        } else if (validated.detectedKind === "pdf") {
           try {
             const pdfParse = require("pdf-parse");
             const pdfData = await pdfParse(buffer);
             resumeText = pdfData.text || "";
           } catch (pdfErr) {
-            // Fallback text extraction
             resumeText = buffer.toString("utf-8").replace(/[^\x20-\x7E\n]/g, " ");
           }
         } else {
-          resumeText = buffer.toString("utf-8");
+          resumeText = buffer.toString("utf-8").replace(/[^\x20-\x7E\n]/g, " ");
         }
 
         if (!candidateName) {
-          candidateName = file.name.replace(/\.[^/.]+$/, "");
+          candidateName = uploadedFileName.replace(/\.[^/.]+$/, "");
         }
       }
     }
@@ -78,10 +93,11 @@ export async function POST(req: Request) {
     const leetCodeMatch = resumeText.match(/leetcode\.com\/([a-zA-Z0-9_-]+)/i);
 
     const cand: MultiSourceCandidateProfile = {
-      id: `cand-${Date.now().toString().slice(-6)}`,
+      id: `cand-${crypto.randomUUID()}`,
       name: candidateName,
       email: candidateEmail,
       phone: candidatePhone,
+      organizationId: getRecruiterOrgId(authCheck.auth) || undefined,
       appliedRoleId: targetRole.id,
       appliedRoleTitle: targetRole.title,
       sourceType: "bulk_upload",

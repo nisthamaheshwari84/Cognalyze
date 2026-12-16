@@ -372,10 +372,11 @@ export default function QualityOfHirePage() {
                       display: "flex",
                       justifyContent: "space-between",
                       alignItems: "center",
-                      gap: 16
+                      flexWrap: "wrap",
+                      gap: 12
                     }}
                   >
-                    <div>
+                    <div style={{ flex: "1 1 240px", minWidth: 0 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
                         <span style={{ fontSize: 10, padding: "2px 8px", borderRadius: 4, background: "var(--color-info-bg)", border: "1px solid #D2E0FB", color: "var(--brand-cobalt)", fontWeight: 700 }}>
                           {rec.recommendationType.toUpperCase().replace(/_/g, " ")}

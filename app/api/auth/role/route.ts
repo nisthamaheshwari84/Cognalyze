@@ -1,53 +1,49 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedContext } from "@/lib/auth/server";
+import { getAuthCookieOptions, safeErrorResponse } from "@/lib/security/http-hardening";
 
 export async function GET(req: NextRequest) {
   const auth = await getAuthenticatedContext(req);
   if (auth) {
     return NextResponse.json({ authenticated: true, role: auth.user.accountType });
   }
-  const roleCookie = req.cookies.get("cognalyze_role")?.value;
-  return NextResponse.json({ authenticated: false, role: roleCookie || "student" });
+  return NextResponse.json({ authenticated: false, role: "student" });
 }
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await getAuthenticatedContext(req);
+    if (!auth?.user) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required to set active role preference." },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json();
     const requestedRole = body.role;
 
-    if (!["student", "recruiter", "admin"].includes(requestedRole)) {
+    if (!["student", "recruiter"].includes(requestedRole)) {
       return NextResponse.json({ error: "Invalid role specified" }, { status: 400 });
     }
 
-    const auth = await getAuthenticatedContext(req);
-
-    // If already authenticated and requesting a different role, ensure authorization
-    if (auth && auth.user.accountType !== requestedRole) {
-      // User cannot simply spoof a different role without having that role
-      if (requestedRole === "recruiter" && auth.user.accountType === "student") {
-        return NextResponse.json({
-          success: false,
-          error: "Recruiter access requires a verified work account. Please sign in with your corporate email.",
-          requiresAuth: true
-        }, { status: 403 });
-      }
+    if (auth.user.accountType !== requestedRole) {
+      return NextResponse.json({
+        success: false,
+        error: "Role preference must match your authenticated account type.",
+        requiresAuth: true
+      }, { status: 403 });
     }
 
-    // Set role preference cookie WITHOUT forging any personal user identity
     const res = NextResponse.json({
       success: true,
-      role: requestedRole,
-      authenticated: !!auth
+      role: auth.user.accountType,
+      authenticated: true
     });
 
-    res.cookies.set("cognalyze_role", requestedRole, {
-      path: "/",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 30 // 30 days
-    });
-
+    res.cookies.set("cognalyze_role", auth.user.accountType, getAuthCookieOptions(60 * 60 * 24 * 30, false));
     return res;
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Failed to set role" }, { status: 500 });
+    return safeErrorResponse("Failed to set role.", err, 500, "ROLE_SET_ERROR");
   }
 }

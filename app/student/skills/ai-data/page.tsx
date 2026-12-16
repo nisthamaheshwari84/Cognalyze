@@ -28,6 +28,13 @@ import {
   LearningPhaseId,
 } from "@/lib/skills/ai-data/types";
 import type { CanonicalArenaRoadmap } from "@/lib/skills/ai-data/sequencing-engine";
+import {
+  AI_DATA_DOMAIN_TRACKS,
+  AiDataDomainSlug,
+  getAiDataDomainConfig,
+  isSubjectInAiDataDomain,
+  resolveAiDataDomainSlug,
+} from "@/lib/skills/ai-data/domain-tracks";
 
 export type PrimaryArenaTab =
   | "overview"
@@ -61,13 +68,17 @@ function AiDataArenaMain() {
     return t && VALID_TABS.includes(t) ? t : "overview";
   })();
 
+  const initialDomain = resolveAiDataDomainSlug(searchParams.get("domain"));
+  const initialDomainConfig = getAiDataDomainConfig(initialDomain);
+
   const [candidateId, setCandidateId] = useState<string>("student-demo");
+  const [activeDomain, setActiveDomain] = useState<AiDataDomainSlug>(initialDomain);
   const [activeRole, setActiveRole] = useState<TargetRoleSlug>(
-    (searchParams.get("role") as TargetRoleSlug) || "ai_engineer"
+    (searchParams.get("role") as TargetRoleSlug) || initialDomainConfig?.defaultRole || "ai_engineer"
   );
   const [primaryTab, setPrimaryTab] = useState<PrimaryArenaTab>(initialTab);
   const [activeTopicId, setActiveTopicId] = useState<string>(
-    searchParams.get("topic") || "py-01-intro-interpreter"
+    searchParams.get("topic") || initialDomainConfig?.defaultTopicId || "py-01-intro-interpreter"
   );
   const [language, setLanguage] = useState<"english" | "hinglish">("english");
 
@@ -90,6 +101,7 @@ function AiDataArenaMain() {
 
   // UI states
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isAiMentorOpen, setIsAiMentorOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const candidateIdRef = useRef(candidateId);
@@ -231,6 +243,34 @@ function AiDataArenaMain() {
     }
   };
 
+  const handleSwitchDomainTrack = (nextDomain: AiDataDomainSlug) => {
+    setActiveDomain(nextDomain);
+    const cfg = getAiDataDomainConfig(nextDomain);
+    const params = new URLSearchParams(window.location.search);
+    if (nextDomain === "all") {
+      params.delete("domain");
+    } else {
+      params.set("domain", nextDomain);
+    }
+    if (cfg) {
+      setActiveTopicId(cfg.defaultTopicId);
+      params.set("topic", cfg.defaultTopicId);
+    }
+    router.replace(`/student/skills/ai-data?${params.toString()}`);
+  };
+
+  const activeDomainConfig = getAiDataDomainConfig(activeDomain);
+  const filteredCanonicalRoadmap = useMemo(() => {
+    if (!canonicalRoadmap || activeDomain === "all") return canonicalRoadmap;
+    const filteredSubjects = canonicalRoadmap.subjects.filter((s) =>
+      isSubjectInAiDataDomain(s.subjectId, activeDomain)
+    );
+    return {
+      ...canonicalRoadmap,
+      subjects: filteredSubjects,
+    };
+  }, [canonicalRoadmap, activeDomain]);
+
   // Compute lock reasons & remediation alerts directly from authoritative canonicalRoadmap
   const { lockedTopicReasons, remediationTopicIds } = useMemo(() => {
     const locked: Record<string, string> = {};
@@ -282,12 +322,11 @@ function AiDataArenaMain() {
         style={{
           borderBottom: "1px solid #E4E1DA",
           backgroundColor: "#FFFFFF",
-          padding: "10px 24px",
-          position: "sticky",
-          top: 56,
+          padding: "10px 14px",
           zIndex: 30,
           boxShadow: "0 1px 3px rgba(0,0,0,0.02)",
         }}
+        className="sm:px-6 md:sticky md:top-[56px]"
       >
         <div
           style={{
@@ -295,11 +334,20 @@ function AiDataArenaMain() {
             justifyContent: "space-between",
             alignItems: "center",
             flexWrap: "wrap",
-            gap: 12,
+            gap: 10,
           }}
         >
           {/* Breadcrumbs */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, fontSize: 12, maxWidth: "100%" }}>
+            {primaryTab === "learn" && (
+              <button
+                type="button"
+                onClick={() => setIsMobileSidebarOpen((v) => !v)}
+                className="inline-flex lg:hidden items-center gap-1 px-2.5 py-1 rounded-md border border-[#E4E1DA] bg-[#F6F5F1] text-[#162A43] text-[11px] font-bold"
+              >
+                📚 Curriculum
+              </button>
+            )}
             <Link
               href="/skill-practice"
               style={{ color: "#667085", textDecoration: "none", fontWeight: 600 }}
@@ -307,7 +355,49 @@ function AiDataArenaMain() {
               ← Skill Practice Hub
             </Link>
             <span style={{ color: "#D0D5DD" }}>/</span>
-            <span style={{ color: "#162A43", fontWeight: 800 }}>AI &amp; Data Mastery Arena</span>
+            <span style={{ color: "#162A43", fontWeight: 800 }}>
+              {activeDomainConfig ? activeDomainConfig.title : "AI, GenAI & Data Arenas"}
+            </span>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 4, flexWrap: "wrap", maxWidth: "100%" }}>
+              {AI_DATA_DOMAIN_TRACKS.map((dom) => {
+                const selected = activeDomain === dom.slug;
+                return (
+                  <button
+                    key={dom.slug}
+                    type="button"
+                    onClick={() => handleSwitchDomainTrack(dom.slug)}
+                    style={{
+                      padding: "3px 9px",
+                      borderRadius: 5,
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      border: selected ? `1px solid ${dom.accentColor}` : "1px solid #E4E1DA",
+                      background: selected ? "#EFF4FE" : "#FAF9F6",
+                      color: selected ? "#162A43" : "#667085",
+                    }}
+                  >
+                    {dom.shortLabel}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => handleSwitchDomainTrack("all")}
+                style={{
+                  padding: "3px 8px",
+                  borderRadius: 5,
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                  border: activeDomain === "all" ? "1px solid #356AE6" : "1px solid #E4E1DA",
+                  background: activeDomain === "all" ? "#EFF4FE" : "#FFFFFF",
+                  color: activeDomain === "all" ? "#162A43" : "#667085",
+                }}
+              >
+                All 14
+              </button>
+            </div>
             <span
               style={{
                 fontSize: 10,
@@ -482,7 +572,7 @@ function AiDataArenaMain() {
           <CanonicalLearningPathView
             candidateId={candidateId}
             activeRole={activeRole}
-            canonicalRoadmap={canonicalRoadmap}
+            canonicalRoadmap={filteredCanonicalRoadmap}
             onSelectRole={handleSelectRole}
             onSelectTopic={(tId) => handleSelectTopic(tId)}
             onRefreshContext={() => refreshCanonicalContext(candidateId)}
@@ -499,15 +589,21 @@ function AiDataArenaMain() {
             lockedTopicReasons={lockedTopicReasons}
             remediationTopicIds={remediationTopicIds}
             activeRole={activeRole}
-            onSelectTopic={(tId) => handleSelectTopic(tId)}
+            onSelectTopic={(tId) => {
+              handleSelectTopic(tId);
+              setIsMobileSidebarOpen(false);
+            }}
             onSelectRole={handleSelectRole}
             isCollapsed={isSidebarCollapsed}
             onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+            isMobileOpen={isMobileSidebarOpen}
+            onCloseMobile={() => setIsMobileSidebarOpen(false)}
           />
 
           <main
             style={{
               flex: 1,
+              minWidth: 0,
               display: "flex",
               flexDirection: "column",
               backgroundColor: "#F6F5F1",

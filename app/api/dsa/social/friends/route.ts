@@ -5,11 +5,15 @@ import {
   acceptConnectionInvite,
   getStudentDsaProgress
 } from "@/lib/dsa-store";
+import { requireStudentOwnership } from "@/lib/auth/server";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const studentId = searchParams.get("studentId") || "student-demo";
+    const access = await requireStudentOwnership(req, searchParams.get("studentId"));
+    if (!access.ok) return access.response;
+    const studentId = access.studentId;
 
     const connections = await getStudentConnections(studentId);
     const acceptedFriends = connections.filter(c => c.status === "accepted");
@@ -51,7 +55,11 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { action, studentId = "student-demo", code } = body;
+    const { action, studentId: reqId, code } = body;
+
+    const access = await requireStudentOwnership(req, reqId);
+    if (!access.ok) return access.response;
+    const studentId = access.studentId;
 
     if (action === "create_invite") {
       const result = await createConnectionInvite(studentId);

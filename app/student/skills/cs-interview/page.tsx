@@ -33,7 +33,7 @@ function CSFundamentalsContent() {
 
   const [activeSubjectId, setActiveSubjectId] = useState<string>(initialSubject);
   const [activeMode, setActiveMode] = useState<"learn" | "practice" | "coach" | "interview" | "bank">(safeMode);
-  const [candidateId, setCandidateId] = useState<string>("student-demo");
+  const [candidateId, setCandidateId] = useState<string>("");
   const [showCustomModal, setShowCustomModal] = useState(false);
 
   // Active Subject Definition & Questions

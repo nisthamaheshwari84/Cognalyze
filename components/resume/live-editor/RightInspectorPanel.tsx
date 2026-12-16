@@ -84,7 +84,7 @@ export const RightInspectorPanel: React.FC<RightInspectorPanelProps> = ({
   return (
     <aside
       style={{
-        width: 380,
+        width: "min(380px, calc(100vw - 16px))",
         backgroundColor: "#FFFFFF",
         borderLeft: "1px solid #E4E1DA",
         color: "#17191C",
@@ -93,8 +93,9 @@ export const RightInspectorPanel: React.FC<RightInspectorPanelProps> = ({
         flexShrink: 0,
         height: "100%",
         userSelect: "none",
-        zIndex: 50,
+        zIndex: 55,
       }}
+      className="max-lg:fixed max-lg:right-0 max-lg:top-[52px] max-lg:bottom-0 max-lg:h-auto max-lg:shadow-2xl"
     >
       {/* Header & Tab Navigation */}
       <div

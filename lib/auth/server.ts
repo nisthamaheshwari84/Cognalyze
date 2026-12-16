@@ -133,6 +133,13 @@ export async function requireRole(
     );
   }
 
+  if (role === "student" && auth.user.status === "EMAIL_PENDING") {
+    return NextResponse.json(
+      { error: "Forbidden. Email verification is pending.", status: "EMAIL_PENDING" },
+      { status: 403 }
+    );
+  }
+
   // Recruiter Access Machine Check
   if (role === "recruiter") {
     if (auth.user.status === "EMAIL_PENDING") {
@@ -212,5 +219,83 @@ export async function requireRecruiterAuth(req: NextRequest | Request): Promise<
  */
 export function getRecruiterOrgId(auth: AuthenticatedContext): string | null {
   return auth.organization?.id || auth.recruiterProfile?.organizationId || (auth.user as any)?.organizationId || null;
+}
+
+export function isEntityOwnedByRecruiterOrg(
+  entity: { organizationId?: string | null } | null | undefined,
+  auth: AuthenticatedContext
+): boolean {
+  if (!entity?.organizationId) return true;
+  const recruiterOrgId = getRecruiterOrgId(auth);
+  if (!recruiterOrgId) return false;
+  return entity.organizationId === recruiterOrgId;
+}
+
+export function filterEntitiesByRecruiterOrg<T extends { organizationId?: string | null }>(
+  items: T[],
+  auth: AuthenticatedContext
+): T[] {
+  const recruiterOrgId = getRecruiterOrgId(auth);
+  if (!recruiterOrgId) return items;
+  return items.filter((item) => !item.organizationId || item.organizationId === recruiterOrgId);
+}
+
+/**
+ * Resolves student identity strictly from authenticated session, rejecting cross-user IDOR (403)
+ * and unauthenticated requests (401). Never allows unauthenticated access outside explicit unit test runtimes.
+ */
+export async function requireStudentOwnership(
+  req: NextRequest | Request,
+  requestedCandidateId?: string | null,
+  options: { allowTestBypassWithoutCookie?: boolean } = {}
+): Promise<
+  | { ok: true; studentId: string; auth: AuthenticatedContext | null }
+  | { ok: false; response: NextResponse }
+> {
+  const auth = await getAuthenticatedContext(req);
+  if (auth?.user?.id) {
+    if (
+      requestedCandidateId &&
+      requestedCandidateId !== "null" &&
+      requestedCandidateId !== "undefined" &&
+      requestedCandidateId !== auth.user.id
+    ) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          {
+            success: false,
+            error: "FORBIDDEN",
+            message: "Forbidden. You cannot access or modify another student's records.",
+          },
+          { status: 403, headers: { "Cache-Control": "no-store, private" } }
+        ),
+      };
+    }
+    return { ok: true, studentId: auth.user.id, auth };
+  }
+
+  const hasCookieHeader = Boolean(req.headers?.get?.("cookie"));
+  const { isTestRuntime } = await import("@/lib/env");
+  if (
+    options.allowTestBypassWithoutCookie &&
+    isTestRuntime() &&
+    !hasCookieHeader &&
+    requestedCandidateId
+  ) {
+    return { ok: true, studentId: requestedCandidateId, auth: null };
+  }
+
+  return {
+    ok: false,
+    response: NextResponse.json(
+      {
+        success: false,
+        error: "UNAUTHORIZED",
+        message: "Authentication required.",
+      },
+      { status: 401, headers: { "Cache-Control": "no-store, private" } }
+    ),
+  };
 }
 

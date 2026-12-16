@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth/store";
 import { getAuthenticatedContext } from "@/lib/auth/server";
 import { sanitizeConnectedAccountForClient } from "@/lib/dna/security-audit";
+import { getAuthCookieOptions, safeErrorResponse } from "@/lib/security/http-hardening";
 
 export async function POST(req: NextRequest) {
   try {
@@ -78,22 +79,12 @@ export async function POST(req: NextRequest) {
       nextUrl
     });
 
-    res.cookies.set("cognalyze_session", session.token, {
-      path: "/",
-      httpOnly: true,
-      sameSite: "lax",
-      maxAge: 30 * 24 * 60 * 60
-    });
-    res.cookies.set("cognalyze_role", user.accountType, {
-      path: "/",
-      sameSite: "lax",
-      maxAge: 30 * 24 * 60 * 60
-    });
+    res.cookies.set("cognalyze_session", session.token, getAuthCookieOptions(30 * 24 * 60 * 60, true));
+    res.cookies.set("cognalyze_role", user.accountType, getAuthCookieOptions(30 * 24 * 60 * 60, false));
 
     return res;
   } catch (err: any) {
-    console.error("Link account error:", err);
-    return NextResponse.json({ error: err.message || "Failed to link account." }, { status: 500 });
+    return safeErrorResponse("Failed to link account.", err, 500, "LINK_ACCOUNT_ERROR");
   }
 }
 

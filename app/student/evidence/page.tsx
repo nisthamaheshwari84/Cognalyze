@@ -575,8 +575,8 @@ export default function EvidenceHubPage() {
               </p>
             </div>
 
-            <div style={{ background: "#FFFFFF", border: "1px solid #E4E1DA", borderRadius: 10, overflow: "hidden" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+            <div style={{ background: "#FFFFFF", border: "1px solid #E4E1DA", borderRadius: 10, overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
+              <table style={{ width: "100%", minWidth: 680, borderCollapse: "collapse", fontSize: 12 }}>
                 <thead>
                   <tr style={{ background: "#FAF9F6", borderBottom: "1px solid #E4E1DA", textAlign: "left", color: "#667085", fontWeight: 600 }}>
                     <th style={{ padding: "12px 16px" }}>SOURCE NAME</th>
@@ -799,8 +799,8 @@ export default function EvidenceHubPage() {
               </div>
             </div>
 
-            <div style={{ background: "#FFFFFF", border: "1px solid #E4E1DA", borderRadius: 10, overflow: "hidden" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+            <div style={{ background: "#FFFFFF", border: "1px solid #E4E1DA", borderRadius: 10, overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
+              <table style={{ width: "100%", minWidth: 640, borderCollapse: "collapse", fontSize: 12 }}>
                 <thead>
                   <tr style={{ background: "#FAF9F6", borderBottom: "1px solid #E4E1DA", textAlign: "left", color: "#667085", fontWeight: 600 }}>
                     <th style={{ padding: "12px 16px" }}>OPERATION ID</th>
@@ -863,7 +863,7 @@ export default function EvidenceHubPage() {
                 </Link>
               </div>
             ) : (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(360px, 1fr))", gap: 14 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))", gap: 14 }}>
                 {evidenceNodes.map(node => {
                   const badge = getStatusBadge(node.status);
                   const isSelected = selectedNode?.id === node.id;

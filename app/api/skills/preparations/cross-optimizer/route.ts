@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { preparationsPersonalization } from "@/lib/skills/preparations/personalization-engine";
+import { requireAuth } from "@/lib/auth/server";
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuth(req);
+    if (auth instanceof NextResponse) return auth;
+
     const body = await req.json();
     const { arenaIds } = body;
 

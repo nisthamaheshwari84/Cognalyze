@@ -14,12 +14,10 @@ The architectural insight: High-conviction talent decisions come from structured
   },
   {
     icon: "🎯",
-    title: "Evidence Before Decisions",
-    content: `Anika had exactly the low-level systems capability the engineering team required. But her previous title was "Data Analyst" rather than "Distributed Systems Engineer." Legacy ATS systems buried her at ranking #412.
+    title: "Illustrative Scenario: Evidence Before Decisions",
+    content: `Illustrative Scenario (Sample Workflow): Consider an engineer whose core strength lies in distributed systems, even though a previous job title read "Data Analyst." Keyword-based ATS parsers often filter out mismatched job titles before human review.
 
-The Pattern Breaker agent audited her verified GitHub repositories and commit history. The Champion agent quantified production impact. The Skeptic probed edge-case system boundaries. The hiring intelligence layer ranked her in the top 3 candidates.
-
-This is the purpose of COGNALYZE: surfacing extraordinary capability that keyword filters systematically discard.`
+In Cognalyze, structured code analysis inspects verified public or consented GitHub repositories, resume structure, and technical practice performance together—surfacing verifiable capabilities alongside explicit skill gaps and human review points rather than relying solely on job-title keywords.`
   }
 ];
 
@@ -77,13 +75,13 @@ const features = [
       { name: "Institutional Clean Layouts", desc: "Executive, Systems Engineering, Modern Tech, and Academic formats built for clarity", icon: "📄" },
       { name: "Evidence Quantification", desc: "Converts ambiguous task bullets into metric-driven production impact statements", icon: "📈" },
       { name: "ATS Diagnostic Audit", desc: "Comprehensive structural and semantic compliance inspection prior to submission", icon: "🎯" },
-      { name: "Verified PDF Generation", desc: "Crisp vector export guaranteed to parse cleanly across institutional ATS systems", icon: "⬇️" },
+      { name: "Verified PDF Generation", desc: "Clean single-column vector export structured for reliable machine parsing (compatibility depends on employer ATS rules)", icon: "⬇️" },
     ]
   }
 ];
 
 const techStack = [
-  { name: "Next.js 14 App Router", desc: "Server Components & Dynamic Edge Routes", icon: "▲" },
+  { name: "Next.js 16 App Router", desc: "Server Components & Dynamic App Routes", icon: "▲" },
   { name: "TypeScript", desc: "Strict end-to-end type safety", icon: "TS" },
   { name: "Llama 3.3 70B & 8B", desc: "Multi-agent evaluation & fast streaming", icon: "⚡" },
   { name: "Vision AI Analysis", desc: "Visual assessment & interview signal capture", icon: "👁" },
@@ -542,6 +540,54 @@ export default function AboutPage() {
             </Link>
           </div>
         </div>
+
+        {/* Frequently Asked Questions Section (Real Implemented Capabilities) */}
+        <section id="faq" aria-labelledby="faq-heading" style={{ marginTop: "3rem", backgroundColor: "#FFFFFF", border: "1px solid #E4E1DA", borderRadius: 16, padding: "2.25rem 2rem" }}>
+          <h2 id="faq-heading" style={{ fontSize: "1.4rem", fontWeight: 800, color: "#162A43", marginBottom: "0.5rem" }}>
+            Frequently Asked Questions
+          </h2>
+          <p style={{ fontSize: 13, color: "#667085", marginBottom: "1.5rem" }}>
+            Verified answers about Cognalyze modules, privacy boundaries, and account controls.
+          </p>
+          <div style={{ display: "grid", gap: "1rem" }}>
+            {[
+              {
+                q: "What is Cognalyze?",
+                a: "Cognalyze is an evidence-first career preparation and hiring intelligence platform. Students use it to practice coding, analyze resumes, defend technical projects, track verified skills, and match with opportunities; hiring teams use it to evaluate candidate evidence against structured Role DNA."
+              },
+              {
+                q: "What is Student DNA?",
+                a: "Student DNA is your centralized capability record connecting your verified code exercises, project analyses, resume versions, interview evaluations, and declared target roles—strictly distinguishing self-declared skills from verified practice evidence."
+              },
+              {
+                q: "How does Opportunity Radar work?",
+                a: "Opportunity Radar aggregates internships, full-time roles, hackathons, and open-source programs from official ATS feeds and public developer APIs, ranking matches deterministically against your Student DNA and highlighting missing prerequisites cleanly."
+              },
+              {
+                q: "How does AI evaluation work, and does it guarantee employment?",
+                a: "Cognalyze uses server-side LLM inference (Groq, Gemini, and OpenAI fallbacks) plus deterministic code/SQL execution to deliver assistive feedback on resumes, projects, and practice interviews. Using Cognalyze does not guarantee job placement, internships, or employer selection."
+              },
+              {
+                q: "What student information is shared with recruiters?",
+                a: "Uploading a resume or creating a Student DNA profile does not publish all private data to every recruiter. Private student practice notes and drafts remain isolated unless scoped through an authorized application or consent grant."
+              },
+              {
+                q: "How can I delete my account and associated data?",
+                a: "Authenticated users can initiate irreversible account deletion from their Privacy & Trust settings (backed by authenticated cascade deletion across Auth, Student DNA, Placement Profile, Projects, Brain Notes, and database tables) or contact support via the Trust & Data Rights center."
+              }
+            ].map((item, idx) => (
+              <details key={idx} style={{ padding: "0.95rem 1.1rem", borderRadius: 10, border: "1px solid #E4E1DA", backgroundColor: "#FAF9F6" }}>
+                <summary style={{ fontWeight: 700, fontSize: 14, color: "#162A43", cursor: "pointer" }}>{item.q}</summary>
+                <p style={{ fontSize: 13, color: "#4B5563", lineHeight: 1.65, margin: "0.65rem 0 0" }}>{item.a}</p>
+              </details>
+            ))}
+          </div>
+          <div style={{ marginTop: "1.25rem", fontSize: 13, color: "#667085" }}>
+            Need help or want to review privacy controls? Visit our{" "}
+            <Link href="/trust" style={{ color: "#6D28D9", fontWeight: 700 }}>Trust &amp; Data Rights</Link>{" "}
+            or <Link href="/privacy" style={{ color: "#6D28D9", fontWeight: 700 }}>Privacy Policy</Link>.
+          </div>
+        </section>
       </div>
     </div>
   );

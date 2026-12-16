@@ -141,6 +141,95 @@ const REFERENCE_BLUEPRINTS: Record<string, {
     failureMitigations: [
       "Probabilistic Early Expiration: Prevents cache stampede when popular viral links expire."
     ]
+  },
+  "sd-3": {
+    overview: "Real-Time Collaborative Notification & Alert Fanout Pipeline separating ingestion API gateways from topic-partitioned Kafka queues and stateless WebSocket edge servers.",
+    nodes: [
+      { id: "ref-1", type: "client", label: "Web/Mobile Clients", icon: "📱", x: 40, y: 120, role: "WebSocket Subscribers" },
+      { id: "ref-2", type: "lb", label: "L4 Load Balancer", icon: "⚖️", x: 200, y: 120, role: "Persistent WS Routing" },
+      { id: "ref-3", type: "gateway", label: "Notification Gateway", icon: "🛡️", x: 360, y: 120, role: "Auth & Connection Registry" },
+      { id: "ref-4", type: "queue", label: "Kafka Event Bus", icon: "📨", x: 520, y: 120, role: "Partitioned Delivery Topics" },
+      { id: "ref-5", type: "service", label: "Dispatch Workers", icon: "⚙️", x: 680, y: 120, role: "Idempotent Push/Email/WS" },
+      { id: "ref-6", type: "cache", label: "Redis Presence Store", icon: "⚡", x: 520, y: 260, role: "User -> WS Node Mapping" }
+    ],
+    edges: [
+      { id: "re-1", from: "ref-1", to: "ref-2", protocol: "WSS", pattern: "sync" },
+      { id: "re-2", from: "ref-2", to: "ref-3", protocol: "WSS", pattern: "sync" },
+      { id: "re-3", from: "ref-4", to: "ref-5", protocol: "Kafka", pattern: "async" },
+      { id: "re-4", from: "ref-5", to: "ref-6", protocol: "RESP", pattern: "sync" }
+    ],
+    keyTradeoffs: [
+      "At-least-once delivery + client idempotency_key deduplication vs strict exactly-once distributed commits.",
+      "Push over WebSocket for online users vs batched APNs/FCM fallback for offline devices."
+    ],
+    failureMitigations: [
+      "Dead-Letter Queue (DLQ) with exponential backoff for transient webhook or mobile push failures."
+    ]
+  },
+  "sd-4": {
+    overview: "Globally Distributed Chat & Messaging Platform using sticky WebSocket connections, Redis Pub/Sub routing across gateways, and time-ordered Cassandra message partitions.",
+    nodes: [
+      { id: "ref-1", type: "client", label: "Chat Client", icon: "📱", x: 40, y: 120, role: "Sender & Receiver" },
+      { id: "ref-2", type: "gateway", label: "Chat WS Server", icon: "🛡️", x: 230, y: 120, role: "Stateful Socket Cluster" },
+      { id: "ref-3", type: "cache", label: "Redis Pub/Sub", icon: "⚡", x: 430, y: 120, role: "Cross-Node Message Fanout" },
+      { id: "ref-4", type: "db", label: "Cassandra Store", icon: "🗄️", x: 630, y: 120, role: "(channel_id, message_id DESC)" }
+    ],
+    edges: [
+      { id: "re-1", from: "ref-1", to: "ref-2", protocol: "WSS", pattern: "sync" },
+      { id: "re-2", from: "ref-2", to: "ref-3", protocol: "RESP", pattern: "async" },
+      { id: "re-3", from: "ref-2", to: "ref-4", protocol: "CQL", pattern: "sync" }
+    ],
+    keyTradeoffs: [
+      "Snowflake 64-bit monotonic message IDs prevent timestamp skew ordering bugs across clients.",
+      "Cassandra wide-column partitions avoid hot joins under high write throughput."
+    ],
+    failureMitigations: [
+      "Offline sync cursor catches up missed messages from durable storage on reconnect."
+    ]
+  },
+  "sd-5": {
+    overview: "Idempotent Payment Processing Ledger with client-generated idempotency keys, serializable Postgres double-entry ledger writes, and async reconciliation workers.",
+    nodes: [
+      { id: "ref-1", type: "client", label: "Checkout App", icon: "📱", x: 40, y: 120, role: "Generates Idempotency-Key" },
+      { id: "ref-2", type: "gateway", label: "Payment API", icon: "🛡️", x: 220, y: 120, role: "Signature & Quota Guard" },
+      { id: "ref-3", type: "service", label: "Ledger Service", icon: "⚙️", x: 420, y: 120, role: "Double-Entry Validation" },
+      { id: "ref-4", type: "db", label: "PostgreSQL ACID", icon: "🗄️", x: 620, y: 120, role: "Unique Idempotency Constraint" },
+      { id: "ref-5", type: "queue", label: "Outbox Queue", icon: "📨", x: 620, y: 260, role: "PSP Settlement & Webhooks" }
+    ],
+    edges: [
+      { id: "re-1", from: "ref-1", to: "ref-2", protocol: "HTTPS", pattern: "sync" },
+      { id: "re-2", from: "ref-2", to: "ref-3", protocol: "gRPC", pattern: "sync" },
+      { id: "re-3", from: "ref-3", to: "ref-4", protocol: "SQL", pattern: "sync" },
+      { id: "re-4", from: "ref-4", to: "ref-5", protocol: "Outbox", pattern: "async" }
+    ],
+    keyTradeoffs: [
+      "Transactional Outbox pattern prevents dual-write inconsistency between Postgres commits and Kafka events.",
+      "Append-only immutable ledger entries outperform in-place balance mutations for auditability."
+    ],
+    failureMitigations: [
+      "Automated nightly PSP settlement reconciler resolves ambiguous PENDING external gateway timeouts."
+    ]
+  },
+  "sd-6": {
+    overview: "Real-Time Typeahead Search & Autocomplete Service combining Redis/Trie prefix caches, debounced edge queries, and async query-log aggregation.",
+    nodes: [
+      { id: "ref-1", type: "client", label: "Search Box", icon: "📱", x: 40, y: 120, role: "150ms Debounced Keystrokes" },
+      { id: "ref-2", type: "cdn", label: "Edge Cache", icon: "🌐", x: 220, y: 120, role: "Popular Prefix Caching" },
+      { id: "ref-3", type: "service", label: "Prefix Query API", icon: "⚙️", x: 420, y: 120, role: "Top-K Ranked Suggestions" },
+      { id: "ref-4", type: "cache", label: "In-Memory Trie Shard", icon: "⚡", x: 620, y: 120, role: "Sharded Prefix Lookups" }
+    ],
+    edges: [
+      { id: "re-1", from: "ref-1", to: "ref-2", protocol: "HTTPS", pattern: "sync" },
+      { id: "re-2", from: "ref-2", to: "ref-3", protocol: "HTTP/2", pattern: "sync" },
+      { id: "re-3", from: "ref-3", to: "ref-4", protocol: "gRPC", pattern: "sync" }
+    ],
+    keyTradeoffs: [
+      "Precomputing Top-K per Trie node turns search lookup into O(prefix_length) instead of subtree traversal.",
+      "Background offline Trie snapshots swap atomically without locking live readers."
+    ],
+    failureMitigations: [
+      "Client-side debounce + short edge TTL absorbs viral search spikes safely."
+    ]
   }
 };
 
@@ -812,7 +901,8 @@ function SystemDesignContent() {
           canvasGraph: { nodes: canvasNodes, edges: canvasEdges },
           chaosDefense,
           hintsUsed: mode === "learning" || hintUsed,
-          track: trackSlug
+          track: trackSlug,
+          ...(candidateId ? { candidateId } : {})
         })
       });
 
@@ -1593,7 +1683,8 @@ function SystemDesignContent() {
                   border: "1px solid #233752",
                   borderRadius: 10,
                   position: "relative",
-                  overflow: "hidden",
+                  overflow: "auto",
+                  WebkitOverflowScrolling: "touch",
                   cursor: isConnectMode ? "crosshair" : "default"
                 }}
               >
@@ -2494,7 +2585,7 @@ function SystemDesignContent() {
       {/* ── TECHNICAL SPEC SLIDE-OVER DRAWER ── */}
       {isSpecDrawerOpen && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(16,24,40,0.5)", zIndex: 100, display: "flex", justifyContent: "flex-end" }}>
-          <div style={{ width: 440, background: "#FFFFFF", borderLeft: "1px solid #E4E1DA", height: "100%", overflowY: "auto", padding: 22, boxShadow: "-4px 0 24px rgba(16,24,40,0.1)" }}>
+          <div style={{ width: 440, maxWidth: "100vw", background: "#FFFFFF", borderLeft: "1px solid #E4E1DA", height: "100dvh", overflowY: "auto", padding: 20, boxShadow: "-4px 0 24px rgba(16,24,40,0.1)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ fontSize: 18 }}>📄</span>
@@ -2576,7 +2667,7 @@ function SystemDesignContent() {
       {/* ── REFERENCE BLUEPRINT STUDY DRAWER ── */}
       {isBlueprintDrawerOpen && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(16,24,40,0.5)", zIndex: 110, display: "flex", justifyContent: "flex-end" }}>
-          <div style={{ width: 480, background: "#FFFFFF", borderLeft: "1px solid #E4E1DA", height: "100%", overflowY: "auto", padding: 22, boxShadow: "-4px 0 24px rgba(16,24,40,0.1)" }}>
+          <div style={{ width: 480, maxWidth: "100vw", background: "#FFFFFF", borderLeft: "1px solid #E4E1DA", height: "100dvh", overflowY: "auto", padding: 20, boxShadow: "-4px 0 24px rgba(16,24,40,0.1)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ fontSize: 18 }}>💡</span>

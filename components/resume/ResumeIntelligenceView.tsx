@@ -807,8 +807,72 @@ export default function ResumeIntelligenceView() {
               </span>
             </div>
 
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+            {/* Mobile Stacked Cards (< md) */}
+            <div className="flex flex-col gap-2.5 md:hidden">
+              {matches.map((m, idx) => {
+                const statusBadge = getStatusBadge(m.status);
+                const prioBadge = getPriorityBadge(m.priority);
+                const levelBadge = getEvidenceStrengthBadge(m.evidenceStrengthLevel);
+                return (
+                  <div
+                    key={idx}
+                    style={{
+                      border: "1px solid #E4E1DA",
+                      borderRadius: 10,
+                      padding: 12,
+                      background: "#FAF9F6",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, flexWrap: "wrap" }}>
+                      <strong style={{ fontSize: 13, color: "#17191C" }}>{m.requirementName}</strong>
+                      <span style={{ fontSize: "10px", padding: "2px 6px", borderRadius: "4px", background: prioBadge.bg, color: prioBadge.color, border: `1px solid ${prioBadge.border}`, fontWeight: 700 }}>
+                        {m.priority}
+                      </span>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <span style={{ fontSize: "10px", padding: "2px 6px", borderRadius: "4px", background: levelBadge.bg, color: levelBadge.color, border: `1px solid ${levelBadge.border}`, fontWeight: 700 }}>
+                        {levelBadge.label}
+                      </span>
+                      <span style={{ fontSize: "10px", padding: "1px 6px", borderRadius: "999px", background: statusBadge.bg, color: statusBadge.color, border: `1px solid ${statusBadge.border}`, fontWeight: 600 }}>
+                        {m.status.replace(/_/g, " ")}
+                      </span>
+                      <span style={{ fontSize: "11px", fontWeight: 700, color: "#162A43", marginLeft: "auto" }}>
+                        {m.earned_points ?? (m.status_multiplier * m.requirement_weight)} / {m.possible_points ?? m.requirement_weight} pts · {m.confidenceTier} ({Math.round(m.confidence * 100)}%)
+                      </span>
+                    </div>
+                    <div style={{ fontSize: "12px", color: "#4B5563", lineHeight: 1.45 }}>
+                      {m.evidenceQuotes[0] && (
+                        <div style={{ color: "#2E7D5B", fontStyle: "italic", marginBottom: 2 }}>"{m.evidenceQuotes[0]}"</div>
+                      )}
+                      {m.reasoning}
+                    </div>
+                    <div>
+                      <button
+                        onClick={() => openInspectForMatch(m)}
+                        style={{
+                          padding: "6px 10px",
+                          borderRadius: "6px",
+                          background: "#EFF4FE",
+                          border: "1px solid #D2E0FB",
+                          color: "#356AE6",
+                          cursor: "pointer",
+                          fontSize: "11px",
+                          fontWeight: 700,
+                        }}
+                      >
+                        🔍 Inspect Evidence
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden md:block" style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", minWidth: 720, borderCollapse: "collapse", fontSize: "12px" }}>
                 <thead>
                   <tr style={{ borderBottom: "1px solid #E4E1DA", textAlign: "left" }}>
                     <th style={{ padding: "10px 12px", color: "#667085" }}>Requirement</th>
@@ -902,7 +966,7 @@ export default function ResumeIntelligenceView() {
               Every bullet point and project below was extracted with line/section provenance. Cognalyze bases every decision strictly on this evidence inventory.
             </p>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "12px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))", gap: "12px" }}>
               {canonical.evidence.slice(0, 8).map((evi, i) => (
                 <div key={i} style={{ background: "#FAFAF8", padding: "14px", borderRadius: "10px", border: "1px solid #E4E1DA" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>

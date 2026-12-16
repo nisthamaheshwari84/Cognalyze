@@ -1,8 +1,21 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { groqFetch } from "@/lib/groq";
+import { getAuthenticatedContext } from "@/lib/auth/server";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
+    const auth = await getAuthenticatedContext(req);
+    if (!auth?.user?.id) {
+      return NextResponse.json(
+        { error: "UNAUTHORIZED", message: "Authentication required for proctoring trust evaluation." },
+        { status: 401, headers: DNA_NO_STORE_HEADERS }
+      );
+    }
+    const limited = enforceApiRateLimit(req, "trust-score", 20, 60, auth.user.id);
+    if (limited) return limited;
+
     const {
       totalFrames, faceDetectedFrames, multipleFaceFrames,
       tabSwitches, windowBlurs, totalDuration,

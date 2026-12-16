@@ -486,3 +486,56 @@ export async function sendNotificationEmail(
 export function isEmailConfigured(): boolean {
   return true;
 }
+
+/**
+ * Dispatches optional promotional or product update emails ONLY when the user has
+ * explicitly opted in (`canSendMarketingEmail === true`). Always includes a signed
+ * one-click unsubscribe link and never blocks transactional OTP or security emails.
+ */
+export async function sendMarketingEmail(params: {
+  toEmail: string;
+  subject: string;
+  title: string;
+  htmlBody: string;
+}): Promise<EmailDispatchResult & { suppressed?: boolean }> {
+  const {
+    canSendMarketingEmail,
+    createUnsubscribeToken,
+  } = await import("@/lib/privacy/preferences-service");
+
+  if (!canSendMarketingEmail(params.toEmail)) {
+    return {
+      success: false,
+      suppressed: true,
+      provider: "fallback",
+      error: "Suppressed: recipient has not opted in or has unsubscribed from promotional emails.",
+    };
+  }
+
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://cognalyze-gules.vercel.app";
+  const token = createUnsubscribeToken(params.toEmail);
+  const unsubUrl = `${appUrl}/api/email/unsubscribe?token=${encodeURIComponent(token)}`;
+
+  const fullHtml = `
+<!doctype html>
+<html lang="en">
+<body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#FAF9F6;padding:24px;color:#111827">
+  <div style="max-width:560px;margin:auto;background:#FFFFFF;border:1px solid #E5E7EB;border-radius:12px;padding:24px">
+    <h2 style="margin-top:0;color:#4C1D95">${params.title}</h2>
+    <div>${params.htmlBody}</div>
+    <hr style="border:none;border-top:1px solid #E5E7EB;margin:24px 0" />
+    <p style="font-size:12px;color:#6B7280">
+      You are receiving this because you opted in to optional Cognalyze updates.
+      <a href="${unsubUrl}" style="color:#6D28D9;font-weight:600">Unsubscribe with one click</a>.
+    </p>
+  </div>
+</body>
+</html>`.trim();
+
+  return sendEmail({
+    to: params.toEmail,
+    subject: params.subject,
+    html: fullHtml,
+    text: `${params.title}\n\nUnsubscribe: ${unsubUrl}`,
+  });
+}

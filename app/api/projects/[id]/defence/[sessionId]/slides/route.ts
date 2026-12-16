@@ -7,6 +7,7 @@ import {
 import { extractSlidesFromPdf } from "@/lib/projects/multimodal";
 import { sanitizeUntrustedCodeText } from "@/lib/projects/sanitizer";
 import { getDefenceSessionById, saveDefenceSession, withProjectEntityLock } from "@/lib/projects/store";
+import { validateUploadedFile } from "@/lib/security/upload-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -36,8 +37,17 @@ export async function POST(
           { status: 400, headers: buildPilHeaders(corr) }
         );
       }
-      const buf = Buffer.from(await file.arrayBuffer());
-      const parsed = await extractSlidesFromPdf(buf, file.name);
+      const validated = await validateUploadedFile(file, {
+        maxBytes: 8 * 1024 * 1024,
+        allowedKinds: ["pdf"],
+      });
+      if (!validated.ok || !validated.buffer) {
+        return NextResponse.json(
+          { success: false, error: validated.error || "Invalid PDF presentation deck.", correlationId: corr },
+          { status: validated.status || 400, headers: buildPilHeaders(corr) }
+        );
+      }
+      const parsed = await extractSlidesFromPdf(validated.buffer, validated.safeFilename || "slides.pdf");
       if (!parsed.ok) {
         return NextResponse.json(
           { success: false, error: parsed.error || "Failed to parse presentation PDF.", correlationId: corr },

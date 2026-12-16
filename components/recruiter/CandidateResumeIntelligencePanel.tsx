@@ -160,13 +160,13 @@ export default function CandidateResumeIntelligencePanel({ candidateId }: { cand
             </button>
           ))}
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <input
             type="text"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Ask about specific skills, projects, or verification gaps..."
-            style={{ flex: 1, border: "1px solid #D1D5DB", borderRadius: 8, padding: "8px 10px", fontSize: 13 }}
+            style={{ flex: "1 1 200px", minWidth: 0, border: "1px solid #D1D5DB", borderRadius: 8, padding: "8px 10px", fontSize: 13 }}
           />
           <button
             type="button"

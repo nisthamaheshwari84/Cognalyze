@@ -1,17 +1,24 @@
 import { NextResponse } from "next/server";
+import { requireRecruiterAuth, filterEntitiesByRecruiterOrg } from "@/lib/auth/server";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 import { getAllRoles, getHireOutcomeRecords, recordHireOutcome, getAllCandidates } from "@/lib/recruiter-store";
 import { computeQualityOfHireAnalytics, HireOutcomeRecord } from "@/lib/ai/quality-of-hire";
 import { computeProcessIntelligence } from "@/lib/decisions/engine";
 
 export async function GET(req: Request) {
   try {
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
     const { searchParams } = new URL(req.url);
     const mode = searchParams.get("mode");
 
-    const [roles, allCandidates] = await Promise.all([
+    const [rawRoles, rawCandidates] = await Promise.all([
       getAllRoles(),
       getAllCandidates()
     ]);
+    const roles = filterEntitiesByRecruiterOrg(rawRoles as any[], authCheck.auth) as any[];
+    const allCandidates = filterEntitiesByRecruiterOrg(rawCandidates, authCheck.auth);
     let records = await getHireOutcomeRecords();
 
     if (mode === "insufficient_test" && records.length > 0) {
@@ -45,6 +52,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
     const body = await req.json();
 
     if (!body.candidateId || !body.roleId) {

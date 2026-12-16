@@ -1309,6 +1309,24 @@ export async function syncProjectToStudentDNA(params: {
     },
   }).catch(() => null);
 
+  try {
+    const { publishStudentIntelligenceEvent } = await import("@/lib/intelligence/unified-student-os");
+    await publishStudentIntelligenceEvent({
+      studentId: workspace.studentId,
+      eventType: "project_evaluated",
+      sourceModule: "project_intelligence_lab",
+      idempotencyKey: `proj:${workspace.id}:${sourceId}`,
+      payload: {
+        projectId: workspace.id,
+        title: workspace.title,
+        techStack: [skillName],
+        score: Math.round(strength * 100),
+      },
+    });
+  } catch {
+    // Non-fatal unified sync
+  }
+
   return {
     synced: true,
     tier,

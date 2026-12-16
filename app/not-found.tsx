@@ -18,6 +18,8 @@ export default function NotFound() {
         padding: "24px"
       }}
     >
+      <title>404 — Page Not Found | Cognalyze</title>
+      <meta name="robots" content="noindex, nofollow" />
       <div
         style={{
           maxWidth: 500,
@@ -86,29 +88,27 @@ export default function NotFound() {
 
         <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
           <Link href="/" style={{ textDecoration: "none" }}>
-            <button
+            <span
               style={{
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 8,
                 padding: "10px 20px",
                 borderRadius: 8,
-                background: "#356AE6",
+                background: "#6D28D9",
                 color: "#FFFFFF",
-                border: "none",
                 fontSize: 13,
                 fontWeight: 600,
-                cursor: "pointer",
-                boxShadow: "0 2px 4px rgba(53, 106, 230, 0.2)"
+                boxShadow: "0 2px 4px rgba(109, 40, 217, 0.2)"
               }}
             >
               <Home size={15} />
               <span>Return Home</span>
-            </button>
+            </span>
           </Link>
 
-          <Link href="/post" style={{ textDecoration: "none" }}>
-            <button
+          <Link href="/opportunities" style={{ textDecoration: "none" }}>
+            <span
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -119,13 +119,50 @@ export default function NotFound() {
                 border: "1px solid var(--border-subtle, #E4E1DA)",
                 color: "var(--text-primary, #162A43)",
                 fontSize: 13,
-                fontWeight: 600,
-                cursor: "pointer"
+                fontWeight: 600
               }}
             >
               <Compass size={15} />
-              <span>Explore Posts</span>
-            </button>
+              <span>Explore Opportunities</span>
+            </span>
+          </Link>
+
+          <Link href="/question-bank" style={{ textDecoration: "none" }}>
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "10px 20px",
+                borderRadius: 8,
+                background: "#FFFFFF",
+                border: "1px solid #E4E1DA",
+                color: "#162A43",
+                fontSize: 13,
+                fontWeight: 600
+              }}
+            >
+              <span>Question Bank</span>
+            </span>
+          </Link>
+
+          <Link href="/about" style={{ textDecoration: "none" }}>
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "10px 20px",
+                borderRadius: 8,
+                background: "#FFFFFF",
+                border: "1px solid #E4E1DA",
+                color: "#162A43",
+                fontSize: 13,
+                fontWeight: 600
+              }}
+            >
+              <span>About Cognalyze</span>
+            </span>
           </Link>
         </div>
       </div>

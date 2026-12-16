@@ -48,7 +48,7 @@ export const DSA_ROADMAP_STEPS: DsaRoadmapStep[] = [
     icon: "🧮",
     description: "Language basics, Maths, basic recursion, and frequency hashing.",
     subtopics: ["Basic Maths", "Basic Recursion", "Basic Hashing", "Language Basics", "Pattern Printing"],
-    problemCount: 31
+    problemCount: 32
   },
   {
     id: "step-2",
@@ -68,7 +68,7 @@ export const DSA_ROADMAP_STEPS: DsaRoadmapStep[] = [
     icon: "📊",
     description: "Kadane's Algorithm, Dutch National Flag, Moore's Voting, 2-Sum, 3-Sum, Subarray Sums.",
     subtopics: ["Easy Array Problems", "Medium Array Problems", "Hard Array Problems"],
-    problemCount: 40
+    problemCount: 41
   },
   {
     id: "step-4",
@@ -88,7 +88,7 @@ export const DSA_ROADMAP_STEPS: DsaRoadmapStep[] = [
     icon: "🔤",
     description: "Palindrome, Isomorphic, Anagrams, Roman numerals, Substrings with K characters.",
     subtopics: ["Basic Strings", "Medium Strings"],
-    problemCount: 15
+    problemCount: 17
   },
   {
     id: "step-6",
@@ -98,7 +98,7 @@ export const DSA_ROADMAP_STEPS: DsaRoadmapStep[] = [
     icon: "🔗",
     description: "Singly & Doubly LinkedList, Cycle Detection (Floyd's), Reverse, Merge K Lists.",
     subtopics: ["1D LinkedList", "Doubly LinkedList", "Medium LL", "Hard LL"],
-    problemCount: 31
+    problemCount: 32
   },
   {
     id: "step-7",
@@ -108,7 +108,7 @@ export const DSA_ROADMAP_STEPS: DsaRoadmapStep[] = [
     icon: "🪜",
     description: "Subsets, Combination Sum, Palindrome Partitioning, N-Queens, Sudoku Solver.",
     subtopics: ["Subsequences", "Hard Recursion"],
-    problemCount: 22
+    problemCount: 26
   },
   {
     id: "step-8",
@@ -118,7 +118,7 @@ export const DSA_ROADMAP_STEPS: DsaRoadmapStep[] = [
     icon: "⚡",
     description: "Bitwise XOR tricks, Single Number, Counting Bits, Power Set via Bits.",
     subtopics: ["Learn Bit Manipulation", "Interview Problems"],
-    problemCount: 18
+    problemCount: 19
   },
   {
     id: "step-9",
@@ -138,7 +138,7 @@ export const DSA_ROADMAP_STEPS: DsaRoadmapStep[] = [
     icon: "🪟",
     description: "Longest Substring Without Repeating, Max Consecutive Ones III, Subarrays with K Distinct.",
     subtopics: ["Medium Window", "Hard Window"],
-    problemCount: 12
+    problemCount: 13
   },
   {
     id: "step-11",
@@ -148,7 +148,7 @@ export const DSA_ROADMAP_STEPS: DsaRoadmapStep[] = [
     icon: "⛰️",
     description: "Kth Largest Element, Median from Data Stream, Merge K Sorted Arrays, Top K Frequent.",
     subtopics: ["Learning", "Medium Heaps", "Hard Heaps"],
-    problemCount: 16
+    problemCount: 18
   },
   {
     id: "step-12",
@@ -168,7 +168,7 @@ export const DSA_ROADMAP_STEPS: DsaRoadmapStep[] = [
     icon: "🌳",
     description: "Traversals (Inorder/Pre/Post), Height, Diameter, LCA, Max Path Sum, Vertical Order.",
     subtopics: ["Traversals", "Medium Problems", "Hard Problems"],
-    problemCount: 39
+    problemCount: 38
   },
   {
     id: "step-14",
@@ -198,7 +198,7 @@ export const DSA_ROADMAP_STEPS: DsaRoadmapStep[] = [
     icon: "🧩",
     description: "Climbing Stairs, 1D DP, Grid DP, Subsequences, Coin Change, Edit Distance, LIS, MCM.",
     subtopics: ["1D DP", "Grid DP", "DP on Subsequences", "DP on Strings", "DP on Stocks", "DP on LIS", "Partition DP", "DP on Squares", "DP on Grids"],
-    problemCount: 56
+    problemCount: 57
   },
   {
     id: "step-17",

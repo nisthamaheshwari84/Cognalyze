@@ -46,11 +46,14 @@ import {
   generatePythonRevisionNotes,
   getStudentRevisionNotes,
 } from "@/lib/skills/python-arena/notes-engine";
+import { requireStudentOwnership } from "@/lib/auth/server";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
+import { isTestRuntime } from "@/lib/env";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const action = searchParams.get("action") || "get_curriculum";
-  const candidateId = searchParams.get("candidateId") || "student-demo";
 
   try {
     if (action === "get_curriculum") {
@@ -98,9 +101,13 @@ export async function GET(request: NextRequest) {
       const questionId = searchParams.get("questionId") || "";
       let question = getCuratedQuestionById(questionId);
 
-      // Check private questions if not in public bank
+      // Check private questions if not in public bank (strictly student-scoped)
       if (!question) {
-        const privates = getCandidatePrivateQuestions(candidateId);
+        const privAccess = await requireStudentOwnership(request, searchParams.get("candidateId"), {
+          allowTestBypassWithoutCookie: true,
+        });
+        if (!privAccess.ok) return privAccess.response;
+        const privates = getCandidatePrivateQuestions(privAccess.studentId);
         question = privates.find((q) => q.id === questionId);
       }
 
@@ -114,37 +121,55 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    const access = await requireStudentOwnership(request, searchParams.get("candidateId"), {
+      allowTestBypassWithoutCookie: true,
+    });
+    if (!access.ok) return access.response;
+    const candidateId = access.studentId;
+
     if (action === "get_progress") {
       const progress = getCandidatePythonProgress(candidateId);
-      return NextResponse.json({
-        success: true,
-        progress,
-      });
+      return NextResponse.json(
+        {
+          success: true,
+          progress,
+        },
+        { headers: DNA_NO_STORE_HEADERS }
+      );
     }
 
     if (action === "get_submissions") {
       const questionId = searchParams.get("questionId") || undefined;
       const submissions = getCandidateSubmissions(candidateId, questionId);
-      return NextResponse.json({
-        success: true,
-        submissions,
-      });
+      return NextResponse.json(
+        {
+          success: true,
+          submissions,
+        },
+        { headers: DNA_NO_STORE_HEADERS }
+      );
     }
 
     if (action === "get_custom_questions") {
       const customQuestions = getCandidatePrivateQuestions(candidateId);
-      return NextResponse.json({
-        success: true,
-        customQuestions,
-      });
+      return NextResponse.json(
+        {
+          success: true,
+          customQuestions,
+        },
+        { headers: DNA_NO_STORE_HEADERS }
+      );
     }
 
     if (action === "get_revision_notes") {
       const notes = getStudentRevisionNotes(candidateId);
-      return NextResponse.json({
-        success: true,
-        notes,
-      });
+      return NextResponse.json(
+        {
+          success: true,
+          notes,
+        },
+        { headers: DNA_NO_STORE_HEADERS }
+      );
     }
 
     return NextResponse.json({ success: false, error: `Unknown action: ${action}` }, { status: 400 });
@@ -157,7 +182,15 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const action = body.action || "execute_code";
-    const candidateId = body.candidateId || "student-demo";
+    const requestedCandidateId = body.candidateId || (isTestRuntime() ? "student-demo" : null);
+    const access = await requireStudentOwnership(request, requestedCandidateId, {
+      allowTestBypassWithoutCookie: true,
+    });
+    if (!access.ok) return access.response;
+    const candidateId = access.studentId;
+
+    const limited = enforceApiRateLimit(request, "python-arena-post", 30, 60, candidateId);
+    if (limited) return limited;
 
     // 1. EXECUTE CODE (RUN SAMPLE TESTS OR FULL SUBMISSION)
     if (action === "execute_code") {

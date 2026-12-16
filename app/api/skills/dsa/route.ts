@@ -50,6 +50,9 @@ import {
   finalizeInterviewSession,
   recordProctoringTelemetry
 } from "@/lib/skills/dsa-interview-store";
+import { requireStudentOwnership } from "@/lib/auth/server";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
 // ── 1. GET ENDPOINT ─────────────────────────────────────────────────────────
 
@@ -57,7 +60,6 @@ export async function GET(req: NextRequest) {
   try {
     const auth = await getAuthenticatedContext(req);
     const { searchParams } = new URL(req.url);
-    const candidateId = auth?.user?.id || (searchParams.get("candidateId") === "student-demo" ? "student-demo" : searchParams.get("candidateId") || "guest");
     const mode = searchParams.get("mode"); // "roadmap" | "interview_set" | "retest" | "focus" | "interview_session"
     const problemId = searchParams.get("id") || searchParams.get("problemId");
     const stepId = searchParams.get("stepId");
@@ -65,16 +67,25 @@ export async function GET(req: NextRequest) {
     const difficulty = searchParams.get("difficulty");
     const search = searchParams.get("search");
 
-    // 0. Active interview session check
-    if (mode === "interview_session") {
-      const sessionId = searchParams.get("sessionId");
-      if (sessionId) {
-        const session = getInterviewSession(sessionId, candidateId);
-        return NextResponse.json({ success: !!session, session });
+    // 0. Active interview session check (strict ownership required)
+    if (mode === "interview_session" || searchParams.get("candidateId")) {
+      const access = await requireStudentOwnership(req, searchParams.get("candidateId"), {
+        allowTestBypassWithoutCookie: true,
+      });
+      if (!access.ok) return access.response;
+      const candidateId = access.studentId;
+
+      if (mode === "interview_session") {
+        const sessionId = searchParams.get("sessionId");
+        if (sessionId) {
+          const session = getInterviewSession(sessionId, candidateId);
+          return NextResponse.json({ success: !!session, session }, { headers: DNA_NO_STORE_HEADERS });
+        }
+        const active = getActiveSessionForCandidate(candidateId);
+        return NextResponse.json({ success: !!active, session: active }, { headers: DNA_NO_STORE_HEADERS });
       }
-      const active = getActiveSessionForCandidate(candidateId);
-      return NextResponse.json({ success: !!active, session: active });
     }
+    const candidateId = auth?.user?.id || "guest";
 
     // 1. Single problem lookup
     if (problemId && (!mode || mode === "single")) {
@@ -172,10 +183,15 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await getAuthenticatedContext(req);
     const body = await req.json();
     const effectiveAction = body.action || (body.mode === "submit" ? "submit" : body.mode === "run" ? "run" : undefined) || "run";
-    const candidateId = auth?.user?.id || (body.candidateId === "student-demo" ? "student-demo" : body.candidateId || "guest");
+    const access = await requireStudentOwnership(req, body.candidateId, {
+      allowTestBypassWithoutCookie: true,
+    });
+    if (!access.ok) return access.response;
+    const candidateId = access.studentId;
+    const limited = enforceApiRateLimit(req, "skills-dsa-post", 35, 60, candidateId);
+    if (limited) return limited;
 
     // ── CASE A: INTERVIEW LIFECYCLE ACTIONS ──
     if (effectiveAction === "interview_create") {

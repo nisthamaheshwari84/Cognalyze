@@ -196,6 +196,7 @@ export interface ExperimentRunResult {
     leakageDetected: boolean;
     overfittingRisk: "low" | "moderate" | "severe";
     summaryNotes: string;
+    executionMode: "deterministic_in_memory_trainer";
   };
   durationMs: number;
   completedAt: string;
@@ -331,7 +332,8 @@ export function trainAndEvaluateModel(
           ? "CRITICAL LEAKAGE: Target variable was detected in feature set. Model has memorized the outcome."
           : overfittingRisk === "severe"
           ? "Severe overfitting detected: Training accuracy significantly outpaces test generalization."
-          : "Model generalizes cleanly within normal variance bounds."
+          : "Model generalizes cleanly within normal variance bounds (in-memory educational trainer).",
+        executionMode: "deterministic_in_memory_trainer"
       },
       durationMs: Date.now() - startTime,
       completedAt: new Date().toISOString()
@@ -399,7 +401,8 @@ export function trainAndEvaluateModel(
       diagnostics: {
         leakageDetected,
         overfittingRisk: "low",
-        summaryNotes: "Continuous value regression model calibrated."
+        summaryNotes: "Continuous value regression model calibrated (in-memory TypeScript gradient trainer — educational sandbox).",
+        executionMode: "deterministic_in_memory_trainer"
       },
       durationMs: Date.now() - startTime,
       completedAt: new Date().toISOString()

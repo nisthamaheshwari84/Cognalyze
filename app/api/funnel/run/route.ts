@@ -1,8 +1,10 @@
-import { NextResponse } from "next/server";
-import fs from "fs";
+import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { RedrobCandidate } from "@/types/matching";
 import { scoreCandidateLocal } from "@/lib/ai/ranking";
+import { requireRecruiterAuth } from "@/lib/auth/server";
+import { enforceApiRateLimit, safeErrorResponse } from "@/lib/security/http-hardening";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 import { 
   runStage1Screening, 
   runStage2Screening, 
@@ -10,20 +12,24 @@ import {
   runStage4Decision 
 } from "@/lib/ai/funnel";
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
-    const { jobId, candidatesFilePath } = await req.json();
-    const filePath = candidatesFilePath || "/Users/nisthamaheshwari/Downloads/[PUB] India_runs_data_and_ai_challenge/India_runs_data_and_ai_challenge/sample_candidates.json";
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
 
-    if (!fs.existsSync(filePath)) {
-      return NextResponse.json({ error: `Candidates file not found at ${filePath}` }, { status: 400 });
+    const limited = enforceApiRateLimit(req, "funnel-run", 10, 60, authCheck.auth.user.id);
+    if (limited) return limited;
+
+    const { jobId, candidates } = await req.json();
+    if (!Array.isArray(candidates) || candidates.length === 0) {
+      return NextResponse.json(
+        { error: "Explicit candidates payload array is required (server filesystem paths are disabled)." },
+        { status: 400, headers: DNA_NO_STORE_HEADERS }
+      );
     }
 
-    const fileContent = fs.readFileSync(filePath, "utf-8");
-    const allCandidates = JSON.parse(fileContent) as RedrobCandidate[];
-
     // Limit to 500 candidates max
-    const targetPool = allCandidates.slice(0, 500);
+    const targetPool = (candidates as RedrobCandidate[]).slice(0, 500);
 
     // 1. Local Pre-Scoring
     const scored = targetPool.map(cand => {
@@ -195,13 +201,15 @@ export async function POST(req: Request) {
       }
     }
 
-    return NextResponse.json({
-      success: true,
-      processed: funnelStates.length,
-      funnelStates: funnelStates.slice(0, 50) // Return top 50 in preview
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        processed: funnelStates.length,
+        funnelStates: funnelStates.slice(0, 50) // Return top 50 in preview
+      },
+      { headers: DNA_NO_STORE_HEADERS }
+    );
   } catch (error: any) {
-    console.error("Funnel run error:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return safeErrorResponse("Funnel pipeline failed.", error, 500, "FUNNEL_RUN_ERROR");
   }
 }

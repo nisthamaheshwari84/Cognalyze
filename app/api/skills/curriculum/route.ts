@@ -29,14 +29,27 @@ import {
   applyFastTrackExemption,
   getSubjectMasterySummary
 } from "@/lib/skills/curriculum/mastery-engine";
+import { getAuthenticatedContext, requireStudentOwnership } from "@/lib/auth/server";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const subjectSlug = searchParams.get("subject") as CanonicalSubjectSlug | null;
     const subtopicSlug = searchParams.get("subtopic");
-    const candidateId = searchParams.get("candidateId") || "guest";
+    const requestedCandidateId = searchParams.get("candidateId");
     const query = searchParams.get("q");
+
+    const auth = await getAuthenticatedContext(req);
+    let candidateId = auth?.user?.id || "guest";
+    if (requestedCandidateId) {
+      const access = await requireStudentOwnership(req, requestedCandidateId, {
+        allowTestBypassWithoutCookie: true,
+      });
+      if (!access.ok) return access.response;
+      candidateId = access.studentId;
+    }
 
     // Coverage Report Manifest
     if (searchParams.has("coverage")) {
@@ -105,6 +118,15 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const access = await requireStudentOwnership(req, body.candidateId, {
+      allowTestBypassWithoutCookie: true,
+    });
+    if (!access.ok) return access.response;
+    const candidateId = access.studentId;
+
+    const limited = enforceApiRateLimit(req, "skills-curriculum-post", 30, 60, candidateId);
+    if (limited) return limited;
+
     const action = body.action;
 
     // ── 1. EXECUTE CODE IN UNIFIED SANDBOX ───────────────────────
@@ -135,10 +157,10 @@ export async function POST(req: NextRequest) {
 
     // ── 3. SUBMIT CHALLENGE FOR MASTERY EVALUATION ───────────────
     if (action === "submit_attempt") {
-      const { candidateId, subjectSlug, subtopicSlug, score, allTestsPassed, assisted } = body;
+      const { subjectSlug, subtopicSlug, score, allTestsPassed, assisted } = body;
       const record = {
         id: `att-${Date.now()}`,
-        candidateId: candidateId || "guest",
+        candidateId,
         subjectSlug: subjectSlug || "python",
         subtopicSlug,
         score: Number(score) || 0,
@@ -147,19 +169,19 @@ export async function POST(req: NextRequest) {
         timestamp: new Date().toISOString()
       };
       const result = await recordStudentSubtopicAttempt(record);
-      return NextResponse.json({ success: true, ...result });
+      return NextResponse.json({ success: true, ...result }, { headers: DNA_NO_STORE_HEADERS });
     }
 
     // ── 4. FAST-TRACK CHAPTER DIAGNOSTIC EXEMPTION ────────────────
     if (action === "fast_track_diagnostic") {
-      const { candidateId, subjectSlug, chapterSlug, score } = body;
+      const { subjectSlug, chapterSlug, score } = body;
       const result = await applyFastTrackExemption(
         candidateId,
         subjectSlug,
         chapterSlug,
         Number(score) || 0
       );
-      return NextResponse.json({ success: true, ...result });
+      return NextResponse.json({ success: true, ...result }, { headers: DNA_NO_STORE_HEADERS });
     }
 
     return NextResponse.json(

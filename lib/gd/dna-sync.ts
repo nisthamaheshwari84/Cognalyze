@@ -93,6 +93,24 @@ export async function syncGDReportToStudentDNAAsync(params: {
   invalidateUserDNAScope(userId);
   invalidateStudentDNACache(userId);
 
+  try {
+    const { publishStudentIntelligenceEvent } = await import("@/lib/intelligence/unified-student-os");
+    await publishStudentIntelligenceEvent({
+      studentId: userId,
+      eventType: "gd_completed",
+      sourceModule: "gd_arena",
+      idempotencyKey: `gd:${report.sessionId}`,
+      payload: {
+        sessionId: report.sessionId,
+        topicTitle: report.topicTitle,
+        score: leadershipDim?.score ?? 75,
+        feedback: leadershipDim?.feedback || "GD communication & reasoning evaluated.",
+      },
+    });
+  } catch {
+    // Non-fatal unified sync
+  }
+
   return {
     synced: recordedIds.length > 0,
     recordedEvidenceIds: recordedIds

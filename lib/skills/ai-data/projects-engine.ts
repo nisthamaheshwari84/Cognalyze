@@ -251,14 +251,20 @@ export async function verifyProjectMilestoneSubmission(params: {
     return { passed: false, score: 0, feedback: "Project milestone not found." };
   }
 
+  const safeFn = /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(milestone.entryFunction)
+    ? milestone.entryFunction
+    : "solve";
   const harness = `${params.userCode}
 import json
 _cases = json.loads(${JSON.stringify(JSON.stringify(milestone.testCases))})
 _results = []
-if ${JSON.stringify(milestone.entryFunction)} not in globals():
+try:
+    _fn = ${safeFn}
+except NameError:
+    _fn = None
+if not callable(_fn):
     print("__PROJ_MISSING_FN__")
 else:
-    _fn = globals()[${JSON.stringify(milestone.entryFunction)}]
     for tc in _cases:
         try:
             _act = _fn(*tc["args"])
@@ -350,6 +356,7 @@ export async function verifyProjectGitHubRepository(params: {
       claim: `Submitted verified GitHub repository ${repoData.full_name} for project ${params.projectId}.`,
       strength: hasReadme ? 0.9 : 0.72,
       timestamp: new Date().toISOString(),
+      trustedServerVerified: true,
       metadata: {
         repoUrl: repoData.html_url,
         hasReadme,

@@ -58,15 +58,7 @@ export function getStudentConceptMastery(candidateId: string = "guest"): Concept
   if (!data) {
     data = MEMORY_MASTERY_STORE[candidateId] || {
       candidateId,
-      understoodConcepts: {
-        // Pilot Golden Standard module (mc-3-2-1-1: Kadane's Algorithm) pre-seeded as verified
-        "mc-3-2-1-1": {
-          microConceptId: "mc-3-2-1-1",
-          masteryScore: 92,
-          verifiedAt: new Date().toISOString(),
-          evaluationMode: "socratic_verification"
-        }
-      },
+      understoodConcepts: {},
       lastActiveTimestamp: new Date().toISOString()
     };
   }

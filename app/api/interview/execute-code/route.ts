@@ -51,6 +51,13 @@ export async function POST(req: NextRequest) {
     } = body;
 
     // 1. Authenticate candidate & enforce tenant isolation
+    const { isTestRuntime } = await import("@/lib/env");
+    if (!auth?.user?.id && (!isTestRuntime() || req.headers.get("cookie"))) {
+      return NextResponse.json(
+        { error: "UNAUTHORIZED", message: "Sign in required to submit interview code." },
+        { status: 401 }
+      );
+    }
     const candidateId = auth?.user?.id || reqCandidateId || "student-demo";
     if (auth?.user?.id && reqCandidateId && reqCandidateId !== auth.user.id) {
       return NextResponse.json(

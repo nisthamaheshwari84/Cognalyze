@@ -1638,7 +1638,7 @@ export default function RecruiterRolesPage() {
         ════════════════════════════════════════════════════════════════ */}
         {!isCreating && (
           <div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 16 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 16 }}>
               {roles.map((role) => {
                 const isSelected = selectedRole?.id === role.id;
                 const reqCount = role.structuredRequirements?.length || role.tieredRequirements?.length || 0;

@@ -13,11 +13,16 @@ import {
 import {
   executeAutonomousResearch
 } from "@/lib/question-bank/autonomous-research-engine";
+import { requireAuth } from "@/lib/auth/server";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAuth(req);
+    if (auth instanceof NextResponse) return auth;
+
     const { searchParams } = new URL(req.url);
     const jobId = searchParams.get("jobId");
     const company = searchParams.get("company");
@@ -62,6 +67,11 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuth(req);
+    if (auth instanceof NextResponse) return auth;
+    const limited = enforceApiRateLimit(req, "qb-research-post", 10, 60, auth.user.id);
+    if (limited) return limited;
+
     const body = await req.json();
     const { company, role } = body;
 

@@ -16,12 +16,12 @@ import {
   Compass,
   FileCheck
 } from "lucide-react";
-import { Button, Badge, Card, WhyDisclosure } from "@/components/ui/design-system";
+import { Button, Badge, Card } from "@/components/ui/design-system";
 import CognalyzeLogo from "@/components/CognalyzeLogo";
+import InteractiveScreeningWorkflow from "@/components/landing/InteractiveScreeningWorkflow";
 
 export default function Home() {
   const router = useRouter();
-  const [activeStep, setActiveStep] = useState<number>(1);
   const [loadingSection, setLoadingSection] = useState<string | null>(null);
   const [session, setSession] = useState<{
     loading: boolean;
@@ -113,21 +113,21 @@ export default function Home() {
         style={{
           borderBottom: "1px solid #E4E1DA",
           backgroundColor: "#FFFFFF",
-          height: 60,
+          minHeight: 60,
           display: "flex",
           alignItems: "center",
-          padding: "0 32px",
           position: "sticky",
           top: 0,
           zIndex: 30,
         }}
+        className="px-3 sm:px-8 py-2 sm:py-0"
       >
-        <div style={{ maxWidth: 1280, width: "100%", margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <Link href="/" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 10 }}>
-            <CognalyzeLogo variant="symbol-only" size={30} priority />
+        <div style={{ maxWidth: 1280, width: "100%", margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <Link href="/" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+            <CognalyzeLogo variant="symbol-only" size={28} priority />
             <span
               style={{
-                fontSize: 16,
+                fontSize: 15,
                 fontWeight: 700,
                 letterSpacing: "-0.4px",
                 color: "var(--text-primary, #162A43)",
@@ -137,15 +137,15 @@ export default function Home() {
             </span>
           </Link>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <Link href="/post" style={{ textDecoration: "none" }}>
               <button
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
-                  gap: 6,
-                  height: 32,
-                  padding: "0 12px",
+                  gap: 5,
+                  minHeight: 32,
+                  padding: "0 10px",
                   fontSize: 12,
                   fontWeight: 600,
                   borderRadius: 6,
@@ -159,12 +159,13 @@ export default function Home() {
                 title="Browse Unified Feed"
               >
                 <span>📢</span>
-                <span>Feed / Post</span>
+                <span className="hidden sm:inline">Feed / Post</span>
+                <span className="sm:hidden">Feed</span>
               </button>
             </Link>
             {session.authenticated ? (
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 12, color: "#667085" }}>
+                <span className="hidden md:inline" style={{ fontSize: 12, color: "#667085" }}>
                   Signed in as <strong>{session.user?.fullName || session.user?.name || "Member"}</strong>
                 </span>
                 <Link href={session.user?.accountType === "recruiter" || session.user?.role === "recruiter" ? "/recruiter/dashboard" : "/student/dashboard"}>
@@ -174,7 +175,7 @@ export default function Home() {
                 </Link>
               </div>
             ) : (
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <Link href="/login">
                   <Button variant="ghost" size="sm">
                     Sign In
@@ -192,7 +193,7 @@ export default function Home() {
       </header>
 
       {/* ── HERO SECTION (Section 24: Evidence before decisions) ── */}
-      <section style={{ maxWidth: 1200, margin: "0 auto", padding: "64px 24px 48px", textAlign: "center" }}>
+      <section className="max-w-[1200px] mx-auto px-4 sm:px-6 pt-10 sm:pt-16 pb-10 sm:pb-12 text-center">
         <div style={{ display: "inline-flex", marginBottom: 16 }}>
           <Badge variant="cobalt" icon={false}>
             EVIDENCE-FIRST HIRING & CAREER INTELLIGENCE
@@ -233,7 +234,7 @@ export default function Home() {
             maxWidth: 1120,
             margin: "0 auto 56px",
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
             gap: 24,
             textAlign: "left",
           }}
@@ -557,145 +558,8 @@ export default function Home() {
           </div>
         </div>
 
-        {/* ── INTERACTIVE EVIDENCE VISUALIZATION (Section 24 & 26) ── */}
-        <div
-          style={{
-            maxWidth: 960,
-            margin: "0 auto",
-            backgroundColor: "#FFFFFF",
-            border: "1px solid #E4E1DA",
-            borderRadius: 10,
-            padding: "28px",
-            boxShadow: "0 2px 8px rgba(16, 24, 40, 0.04)",
-            textAlign: "left",
-          }}
-        >
-          {/* Timeline Nodes Strip */}
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              marginBottom: 24,
-              borderBottom: "1px solid #E4E1DA",
-              paddingBottom: 16,
-              overflowX: "auto",
-              gap: 12,
-            }}
-          >
-            {[
-              { num: 1, label: "Candidate Claim" },
-              { num: 2, label: "Evidence Corroboration" },
-              { num: 3, label: "Role DNA Matching" },
-              { num: 4, label: "Evidence Match (Why?)" },
-              { num: 5, label: "Informed Decision" },
-            ].map((step) => {
-              const isSelected = activeStep === step.num;
-              return (
-                <button
-                  key={step.num}
-                  onClick={() => setActiveStep(step.num)}
-                  style={{
-                    background: isSelected ? "#EEF4FD" : "transparent",
-                    border: isSelected ? "1px solid #356AE6" : "1px solid transparent",
-                    padding: "6px 12px",
-                    borderRadius: 6,
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    cursor: "pointer",
-                    fontSize: 12,
-                    fontWeight: isSelected ? 700 : 500,
-                    color: isSelected ? "#356AE6" : "#667085",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 18,
-                      height: 18,
-                      borderRadius: "50%",
-                      backgroundColor: isSelected ? "#356AE6" : "#E4E1DA",
-                      color: isSelected ? "#FFFFFF" : "#667085",
-                      fontSize: 10,
-                      fontWeight: 700,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    {step.num}
-                  </span>
-                  <span>{step.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Interactive Node Inspection Box */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 20 }}>
-            {/* Left Box: Candidate Profile & Signals */}
-            <div style={{ padding: 18, backgroundColor: "#F6F5F1", borderRadius: 8, border: "1px solid #E4E1DA" }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#98A2B3", letterSpacing: "0.5px", marginBottom: 8 }}>
-                CANDIDATE INTELLIGENCE
-              </div>
-              <h4 style={{ margin: "0 0 4px", fontSize: 16, fontWeight: 700, color: "#162A43" }}>
-                Aarav Sharma
-              </h4>
-              <p style={{ margin: "0 0 12px", fontSize: 12, color: "#667085" }}>
-                Pre-final Year B.Tech • Target: Backend & ML Engineer
-              </p>
-
-              <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span>Python / Fast-API</span>
-                  <Badge variant="verified">✓ GitHub (14 repos)</Badge>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span>Distributed Systems</span>
-                  <Badge variant="verified">✓ Project: Cognalyze API</Badge>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span>AWS Deployment</span>
-                  <Badge variant="limited">⚠ Resume claim only</Badge>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Box: Evidence Conclusion & Why */}
-            <div style={{ padding: 18, backgroundColor: "#FFFFFF", borderRadius: 8, border: "1px solid #E4E1DA" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
-                <div>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: "#98A2B3", letterSpacing: "0.5px" }}>
-                    ROLE FIT EVALUATION
-                  </div>
-                  <div style={{ fontSize: 15, fontWeight: 700, color: "#162A43" }}>
-                    Senior Backend Intern
-                  </div>
-                </div>
-
-                <div style={{ textAlign: "right" }}>
-                  <div style={{ fontSize: 24, fontWeight: 800, color: "#356AE6", lineHeight: 1 }}>
-                    84%
-                  </div>
-                  <span style={{ fontSize: 10, color: "#98A2B3", fontWeight: 600 }}>MATCH</span>
-                </div>
-              </div>
-
-              {/* Signature Why Interaction */}
-              <WhyDisclosure
-                title="Why 84% Match?"
-                summary="8 of 10 required skills are supported by verified repositories and working microservices."
-                evidenceItems={[
-                  { label: "Python & Data Structures corroborated via GitHub", verified: true, source: "14 repositories" },
-                  { label: "Production API implementation verified in Project", verified: true, source: "Cognalyze API" },
-                  { label: "Cloud infrastructure lacks independent code commit", verified: false, source: "Self-declared" },
-                ]}
-                evidenceLink="/recruiter/candidates/aarav"
-              />
-            </div>
-          </div>
-        </div>
+        {/* ── INTERACTIVE 5-STAGE EVIDENCE WORKFLOW ── */}
+        <InteractiveScreeningWorkflow />
       </section>
 
       {/* ── 3 CORE PILLARS (Sections 13, 14, 15) ── */}
@@ -709,7 +573,7 @@ export default function Home() {
           </p>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 20 }}>
           {/* Pillar 1: Decision Room */}
           <Card>
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
@@ -724,7 +588,7 @@ export default function Home() {
               Progressive candidate screening without black-box AI scores. Clear funnel gating from 1,000 resumes down to the 5 top-evidence finalists.
             </p>
             <div style={{ padding: "8px 12px", background: "#F6F5F1", borderRadius: 6, fontSize: 11, color: "#162A43", fontWeight: 600 }}>
-              1,000 Uploaded → 342 Qualified → 86 Matches → 5 Hired
+              Illustrative Funnel: Large applicant pool → Screened → Shortlisted → Final Review
             </div>
           </Card>
 
@@ -767,14 +631,29 @@ export default function Home() {
       </section>
 
       {/* ── FOOTER ── */}
-      <footer style={{ borderTop: "1px solid #E4E1DA", backgroundColor: "#FFFFFF", padding: "32px 24px", textAlign: "center", fontSize: 12, color: "#98A2B3" }}>
+      <footer style={{ borderTop: "1px solid #E4E1DA", backgroundColor: "#FFFFFF", padding: "32px 24px", textAlign: "center", fontSize: 12, color: "#6B7280" }}>
         <div style={{ maxWidth: 1200, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 16 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <CognalyzeLogo variant="symbol-only" size={22} />
             <span style={{ fontWeight: 700, color: "#162A43" }}>COGNALYZE</span>
             <span>• Evidence-first Career & Hiring Intelligence</span>
           </div>
-          <div>Linear × Stripe × Notion standard for professional recruitment</div>
+          <nav aria-label="Footer legal links" style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
+            <Link href="/about" style={{ color: "#4B5563", textDecoration: "none", fontWeight: 600 }}>About</Link>
+            <Link href="/about#faq" style={{ color: "#4B5563", textDecoration: "none", fontWeight: 600 }}>FAQ</Link>
+            <Link href="/privacy" style={{ color: "#4B5563", textDecoration: "none", fontWeight: 600 }}>Privacy Policy</Link>
+            <Link href="/terms" style={{ color: "#4B5563", textDecoration: "none", fontWeight: 600 }}>Terms of Service</Link>
+            <Link href="/cookies" style={{ color: "#4B5563", textDecoration: "none", fontWeight: 600 }}>Cookies</Link>
+            <Link href="/refund" style={{ color: "#4B5563", textDecoration: "none", fontWeight: 600 }}>Refund Policy</Link>
+            <Link href="/trust" style={{ color: "#6D28D9", textDecoration: "none", fontWeight: 700 }}>Trust &amp; Data Rights</Link>
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event("cognalyze:open-cookie-preferences"))}
+              style={{ background: "none", border: "none", padding: 0, color: "#4B5563", fontSize: 12, fontWeight: 600, cursor: "pointer", textDecoration: "underline" }}
+            >
+              Cookie Preferences
+            </button>
+          </nav>
         </div>
       </footer>
     </div>

@@ -9,14 +9,82 @@ import {
   createAccountLinkingProof,
   updateConnectedAccountToken
 } from "@/lib/auth/store";
+import { isTestRuntime } from "@/lib/env";
+import {
+  enforceApiRateLimit,
+  getAuthCookieOptions,
+  isProductionRuntime,
+  safeErrorResponse,
+} from "@/lib/security/http-hardening";
+
+async function verifyGitHubTokenIdentity(accessToken: string): Promise<{ id: string; email: string } | null> {
+  try {
+    const userRes = await fetch("https://api.github.com/user", {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: "application/vnd.github+json",
+      },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!userRes.ok) return null;
+    const ghUser = await userRes.json();
+    let verifiedEmail = typeof ghUser?.email === "string" ? ghUser.email : "";
+    if (!verifiedEmail) {
+      const emailRes = await fetch("https://api.github.com/user/emails", {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: "application/vnd.github+json",
+        },
+        signal: AbortSignal.timeout(4000),
+      });
+      if (emailRes.ok) {
+        const emails = await emailRes.json();
+        const primary = Array.isArray(emails)
+          ? emails.find((e: any) => e.verified && e.primary) || emails.find((e: any) => e.verified)
+          : null;
+        verifiedEmail = primary?.email || "";
+      }
+    }
+    if (!ghUser?.id || !verifiedEmail) return null;
+    return { id: String(ghUser.id), email: verifiedEmail.toLowerCase().trim() };
+  } catch {
+    return null;
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
+    const limited = enforceApiRateLimit(req, "oauth", 15, 15 * 60);
+    if (limited) return limited;
+
     const body = await req.json();
-    const { provider, providerUserId, providerEmail, providerName, accessToken, tokenScope } = body;
+    let { provider, providerUserId, providerEmail, accessToken, tokenScope } = body;
 
     if (!provider || (provider !== "github" && provider !== "linkedin")) {
       return NextResponse.json({ error: "Invalid OAuth provider." }, { status: 400 });
+    }
+
+    // Production Fail-Closed Guard: NEVER trust self-asserted client OAuth claims in production without provider token verification
+    if (isProductionRuntime() && !isTestRuntime()) {
+      if (provider === "github" && typeof accessToken === "string" && accessToken.trim().length > 10) {
+        const verifiedGh = await verifyGitHubTokenIdentity(accessToken.trim());
+        if (!verifiedGh) {
+          return NextResponse.json(
+            { error: "Unable to verify GitHub OAuth token.", code: "OAUTH_VERIFICATION_FAILED" },
+            { status: 401 }
+          );
+        }
+        providerUserId = verifiedGh.id;
+        providerEmail = verifiedGh.email;
+      } else {
+        return NextResponse.json(
+          {
+            error: "Verified OAuth callback token is required in production. Please use email sign-in or verified OAuth flow.",
+            code: "OAUTH_VERIFICATION_REQUIRED",
+          },
+          { status: 403 }
+        );
+      }
     }
 
     if (!providerUserId || !providerEmail) {
@@ -47,17 +115,8 @@ export async function POST(req: NextRequest) {
         nextUrl
       });
 
-      res.cookies.set("cognalyze_session", session.token, {
-        path: "/",
-        httpOnly: true,
-        sameSite: "lax",
-        maxAge: 30 * 24 * 60 * 60
-      });
-      res.cookies.set("cognalyze_role", existingLinkedUser.accountType, {
-        path: "/",
-        sameSite: "lax",
-        maxAge: 30 * 24 * 60 * 60
-      });
+      res.cookies.set("cognalyze_session", session.token, getAuthCookieOptions(30 * 24 * 60 * 60, true));
+      res.cookies.set("cognalyze_role", existingLinkedUser.accountType, getAuthCookieOptions(30 * 24 * 60 * 60, false));
 
       return res;
     }
@@ -122,21 +181,11 @@ export async function POST(req: NextRequest) {
       nextUrl: "/student/dashboard"
     });
 
-    res.cookies.set("cognalyze_session", session.token, {
-      path: "/",
-      httpOnly: true,
-      sameSite: "lax",
-      maxAge: 30 * 24 * 60 * 60
-    });
-    res.cookies.set("cognalyze_role", "student", {
-      path: "/",
-      sameSite: "lax",
-      maxAge: 30 * 24 * 60 * 60
-    });
+    res.cookies.set("cognalyze_session", session.token, getAuthCookieOptions(30 * 24 * 60 * 60, true));
+    res.cookies.set("cognalyze_role", "student", getAuthCookieOptions(30 * 24 * 60 * 60, false));
 
     return res;
   } catch (err: any) {
-    console.error("OAuth error:", err);
-    return NextResponse.json({ error: err.message || "OAuth processing failed." }, { status: 500 });
+    return safeErrorResponse("OAuth processing failed.", err, 500, "OAUTH_ERROR");
   }
 }

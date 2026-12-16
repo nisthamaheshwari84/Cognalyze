@@ -192,6 +192,16 @@ export function getPlacementProfile(userId: string): StudentPlacementProfile | n
   return all[userId] || null;
 }
 
+export function purgePlacementProfileForUser(userId: string): boolean {
+  if (!userId) return false;
+  const all = loadAllProfiles();
+  const existed = Boolean(all[userId] || PROFILES_MEM_CACHE.has(userId));
+  PROFILES_MEM_CACHE.delete(userId);
+  delete all[userId];
+  saveAllProfiles(all);
+  return existed;
+}
+
 /**
  * Upserts placement profile for the authenticated user.
  */

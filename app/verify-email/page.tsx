@@ -30,7 +30,7 @@ function VerifyEmailContent() {
       try {
         const res = await fetch("/api/auth/session");
         const data = await res.json();
-        if (data.authenticated && data.user) {
+        if ((data.authenticated || data.pendingVerificationOnly) && data.user) {
           setEmail(data.user.email);
           setAccountType(data.user.accountType);
 

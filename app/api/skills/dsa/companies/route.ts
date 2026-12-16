@@ -21,9 +21,13 @@ import {
   QuestionProvenance
 } from "@/lib/skills/dsa-company-prep";
 import { CompanySector, CompanyDataStatus } from "@/lib/skills/company-directory";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
 
 export async function GET(req: NextRequest) {
   try {
+    const limited = enforceApiRateLimit(req, "skills-dsa-companies", 60, 60);
+    if (limited) return limited;
+
     const { searchParams } = new URL(req.url);
     const isAudit = searchParams.get("audit") === "true";
 

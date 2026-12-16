@@ -1,11 +1,22 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { splitIntoResumes, splitTxtIntoResumes, extractPagesText } from "@/lib/ai/resumeSplitter";
 import { rankAllCandidates } from "@/lib/ai/twoPassRanker";
 import { jobs } from "@/lib/ai/jobStore";
 import { sanitizePromptInput } from "@/lib/resilience/security";
+import { requireRecruiterAuth } from "@/lib/auth/server";
+import { enforceApiRateLimit, safeErrorResponse } from "@/lib/security/http-hardening";
+import { validateUploadedFile } from "@/lib/security/upload-guard";
+import { DNA_NO_STORE_HEADERS } from "@/lib/dna/security-audit";
 
 export async function POST(req: Request) {
   try {
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
+    const limited = enforceApiRateLimit(req, "bulk-upload", 10, 60, authCheck.auth.user.id);
+    if (limited) return limited;
+
     const formData = await req.formData();
     const file = formData.get("resumeFile") as File;
     const rawJobDescription = (formData.get("jobDescription") as string) || "";
@@ -20,46 +31,49 @@ export async function POST(req: Request) {
       return NextResponse.json({
         error: "no_file",
         userMessage: "No file was selected. Please upload a .pdf or .txt resume bundle."
-      }, { status: 400 });
+      }, { status: 400, headers: DNA_NO_STORE_HEADERS });
     }
 
-    const ext = file.name.split(".").pop()?.toLowerCase();
+    const validatedFile = await validateUploadedFile(file, {
+      maxBytes: 25 * 1024 * 1024,
+      allowedKinds: ["pdf", "txt"],
+    });
+    if (!validatedFile.ok || !validatedFile.buffer) {
+      return NextResponse.json({
+        error: "unsupported_type",
+        userMessage: validatedFile.error || "Invalid file upload."
+      }, { status: validatedFile.status || 400, headers: DNA_NO_STORE_HEADERS });
+    }
+
     let candidates: any[] = [];
 
     // 2. Extract pages/resumes defensively
-    if (ext === "pdf") {
+    if (validatedFile.detectedKind === "pdf") {
       try {
-        const arrayBuffer = await file.arrayBuffer();
-        const buffer = Buffer.from(arrayBuffer);
-        const pageTexts = await extractPagesText(buffer);
+        const pageTexts = await extractPagesText(validatedFile.buffer);
         if (pageTexts.length === 0) {
           return NextResponse.json({
             error: "scanned_or_empty_pdf",
             userMessage: "Could not extract text from this PDF. It may be a scanned image or empty. Please ensure it contains selectable text or upload a .txt file."
-          }, { status: 422 });
+          }, { status: 422, headers: DNA_NO_STORE_HEADERS });
         }
         candidates = splitIntoResumes(pageTexts);
       } catch (pdfErr: any) {
         return NextResponse.json({
           error: "pdf_corrupt",
           userMessage: "We couldn't read this PDF file. It may be damaged or password-protected. Try re-saving or uploading a .txt format."
-        }, { status: 422 });
+        }, { status: 422, headers: DNA_NO_STORE_HEADERS });
       }
-    } else if (ext === "txt") {
+    } else if (validatedFile.detectedKind === "txt") {
       try {
-        const text = await file.text();
+        const text = validatedFile.buffer.toString("utf-8");
         candidates = splitTxtIntoResumes(text);
       } catch (txtErr: any) {
         return NextResponse.json({
           error: "txt_read_error",
           userMessage: "Failed to read the text file. Please ensure it is saved in UTF-8 encoding."
-        }, { status: 422 });
+        }, { status: 422, headers: DNA_NO_STORE_HEADERS });
       }
-    } else {
-      return NextResponse.json({
-        error: "unsupported_type",
-        userMessage: `File format .${ext} is not supported. Please upload a .pdf or .txt document.`
-      }, { status: 400 });
     }
 
     if (candidates.length === 0) {
@@ -78,8 +92,9 @@ export async function POST(req: Request) {
       }, { status: 400 });
     }
 
-    const jobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const jobId = `job_${crypto.randomUUID()}`;
     jobs.set(jobId, {
+      ownerId: authCheck.auth.user.id,
       status: "processing",
       progress: 0,
       total: candidates.length,
@@ -150,29 +165,29 @@ export async function POST(req: Request) {
 
 export async function GET(req: Request) {
   try {
+    const authCheck = await requireRecruiterAuth(req);
+    if (!authCheck.success) return authCheck.response;
+
     const { searchParams } = new URL(req.url);
     const jobId = searchParams.get("jobId");
 
     if (!jobId) {
-      return NextResponse.json({ error: "Missing jobId parameter" }, { status: 400 });
+      return NextResponse.json({ error: "Missing jobId parameter" }, { status: 400, headers: DNA_NO_STORE_HEADERS });
     }
 
     const job = jobs.get(jobId);
-    if (!job) {
+    if (!job || (job.ownerId && job.ownerId !== authCheck.auth.user.id)) {
       return NextResponse.json({
         error: "job_not_found",
         userMessage: "Job session not found or expired. Please upload your batch again."
-      }, { status: 404 });
+      }, { status: 404, headers: DNA_NO_STORE_HEADERS });
     }
 
     return NextResponse.json({
       success: true,
       ...job
-    });
+    }, { headers: DNA_NO_STORE_HEADERS });
   } catch (error: any) {
-    return NextResponse.json({
-      error: "status_error",
-      userMessage: "Failed to retrieve status. Please refresh."
-    }, { status: 500 });
+    return safeErrorResponse("Failed to retrieve upload status.", error, 500, "STATUS_ERROR");
   }
 }

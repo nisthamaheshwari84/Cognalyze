@@ -3,9 +3,16 @@ import { groqFetch } from "@/lib/groq";
 import { extractJSON, stripThinkTags } from "@/lib/ai/placement-intelligence";
 import { skillHubStore, AptitudeQuestion } from "@/lib/skill-hub-store";
 import { secureRandomInt } from "@/lib/crypto-utils";
+import { requireAuth } from "@/lib/auth/server";
+import { enforceApiRateLimit } from "@/lib/security/http-hardening";
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuth(req);
+    if (auth instanceof NextResponse) return auth;
+    const limited = enforceApiRateLimit(req, "skills-aptitude-gen", 15, 60, auth.user.id);
+    if (limited) return limited;
+
     const body = await req.json();
     const { companyTag = "TCS NQT", category = "quantitative", count = 5 } = body;
 

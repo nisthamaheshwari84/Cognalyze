@@ -9,6 +9,7 @@ import {
   recordQuestionSubmission,
 } from "@/lib/question-bank/brain-notes-service";
 import { addStudentEvidenceRecord } from "@/lib/dna/store";
+import { publishStudentIntelligenceEvent } from "@/lib/intelligence/unified-student-os";
 
 export const dynamic = "force-dynamic";
 
@@ -120,6 +121,26 @@ export async function POST(req: NextRequest) {
         language,
         hintStageUsed,
       });
+
+      // Synchronize into Unified Student Intelligence OS (DNA + Placement Profile + Roadmap)
+      try {
+        await publishStudentIntelligenceEvent({
+          studentId,
+          eventType: "question_bank_evaluated",
+          sourceModule: "question_bank",
+          idempotencyKey: submissionRecord.id,
+          payload: {
+            questionId: question.id,
+            title: question.title,
+            domain: question.domain,
+            topic: question.topic,
+            difficulty: question.difficulty,
+            score: evaluation.overallScore,
+          },
+        });
+      } catch {
+        // Non-fatal sync
+      }
 
       // Record verified Student DNA evidence ONLY when genuinely accepted/evaluated >= 70
       if (

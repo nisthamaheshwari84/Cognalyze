@@ -1223,7 +1223,7 @@ Would you like to try calculating the diameter of a binary tree next?`,
                         borderTop: `1px solid ${isDark ? "rgba(34, 55, 80, 0.7)" : "#E4E1DA"}`
                       }}
                     >
-                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", justifyContent: "flex-end", marginLeft: "auto" }}>
                         <span style={{ fontSize: 11, color: isDark ? "#8292A8" : "#98A2B3" }}>Was this helpful?</span>
                         <button
                           onClick={() => handleFeedback(msg.id, "helpful")}
@@ -1371,7 +1371,7 @@ Would you like to try calculating the diameter of a binary tree next?`,
           {/* Input Stage */}
           <div
             style={{
-              padding: "14px 20px",
+              padding: "12px 16px max(12px, env(safe-area-inset-bottom))",
               borderTop: `1px solid ${isDark ? "#223750" : "#E4E1DA"}`,
               backgroundColor: isDark ? "#0A1626" : "#FFFFFF",
               display: "flex",
@@ -1383,11 +1383,12 @@ Would you like to try calculating the diameter of a binary tree next?`,
               style={{
                 display: "flex",
                 alignItems: "flex-end",
-                gap: 10,
+                flexWrap: "wrap",
+                gap: 8,
                 backgroundColor: isDark ? "#101F34" : "#FAF9F6",
                 border: `1px solid ${isDark ? "#263D57" : "#E4E1DA"}`,
                 borderRadius: 8,
-                padding: "8px 12px"
+                padding: "8px 10px"
               }}
             >
               <textarea
@@ -1407,7 +1408,8 @@ Would you like to try calculating the diameter of a binary tree next?`,
                 placeholder="Ask your mentor anything (e.g. 'Teach me recursion', 'Review my resume projects', 'Give me a mock interview question')..."
                 rows={1}
                 style={{
-                  flex: 1,
+                  flex: "1 1 200px",
+                  minWidth: 0,
                   background: "transparent",
                   border: "none",
                   outline: "none",
@@ -1442,7 +1444,7 @@ Would you like to try calculating the diameter of a binary tree next?`,
                   <span>Stop</span>
                 </button>
               ) : (
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", justifyContent: "flex-end", marginLeft: "auto" }}>
                   <button
                     type="button"
                     onClick={toggleListening}
@@ -1522,7 +1524,7 @@ Would you like to try calculating the diameter of a binary tree next?`,
               )}
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, color: isDark ? "#8292A8" : "#98A2B3" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6, fontSize: 11, color: isDark ? "#8292A8" : "#98A2B3" }}>
               <span>Press <kbd style={{ padding: "1px 4px", borderRadius: 3, backgroundColor: isDark ? "#13243A" : "#E4E1DA" }}>Enter</kbd> to send, <kbd style={{ padding: "1px 4px", borderRadius: 3, backgroundColor: isDark ? "#13243A" : "#E4E1DA" }}>Shift + Enter</kbd> for new line</span>
               {messages.length > 0 && (
                 <button

@@ -443,6 +443,15 @@ export function deleteStudentBrainNote(studentId: string, noteId: string): boole
   return true;
 }
 
+export function purgeBrainNotesForUser(studentId: string): { notesCleared: number; patternsCleared: number } {
+  const notesCount = (NOTES_BY_STUDENT.get(studentId) || []).length;
+  const patternsCount = (PATTERNS_BY_STUDENT.get(studentId) || []).length;
+  NOTES_BY_STUDENT.delete(studentId);
+  PATTERNS_BY_STUDENT.delete(studentId);
+  SUBMISSIONS_BY_STUDENT.delete(studentId);
+  return { notesCleared: notesCount, patternsCleared: patternsCount };
+}
+
 // ── REAL EXPORT ENGINE (MARKDOWN, PLAIN TEXT, VALID PDF 1.4 BINARY) ──────────
 
 export function filterNotesForExport(

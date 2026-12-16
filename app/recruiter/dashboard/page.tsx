@@ -247,7 +247,7 @@ export default function RecruiterCommandCenterPage() {
             </div>
 
             {/* Quick KPI Strip */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10, minWidth: 300 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 135px), 1fr))", gap: 10, flex: "1 1 280px", minWidth: 0, width: "100%" }}>
               <div style={{ background: "var(--bg-canvas)", border: "1px solid var(--border-subtle)", borderRadius: 8, padding: 14 }}>
                 <div style={{ fontSize: 11, color: "var(--text-secondary)", fontWeight: 600 }}>Action Required</div>
                 <div style={{ fontSize: 22, fontWeight: 700, color: "var(--color-warning)", margin: "2px 0" }}>
@@ -285,7 +285,7 @@ export default function RecruiterCommandCenterPage() {
 
         {/* ── SECTION 11 & 13: DECISION ROOM PROGRESSIVE SCREENING FUNNEL ── */}
         <section style={{ marginBottom: 28 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 12 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
             <h2 style={{ fontSize: 13, fontWeight: 700, letterSpacing: "0.5px", textTransform: "uppercase", color: "var(--brand-navy)", margin: 0 }}>
               Decision Room Screening Pipeline
             </h2>
@@ -480,9 +480,9 @@ export default function RecruiterCommandCenterPage() {
                 const isStudentApp = cand.sourceType === "student_application";
                 return (
                   <Card key={cand.id} style={{ padding: "14px 20px" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <div>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, marginBottom: 2 }}>
                           <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>
                             {getDisplayName(cand.name, cand.id)}
                           </span>

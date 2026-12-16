@@ -88,7 +88,7 @@ export const LeftOutlinePanel: React.FC<LeftOutlinePanelProps> = ({
   return (
     <aside
       style={{
-        width: 280,
+        width: "min(280px, calc(100vw - 16px))",
         backgroundColor: "#FFFFFF",
         borderRight: "1px solid #E4E1DA",
         color: "#17191C",
@@ -97,8 +97,9 @@ export const LeftOutlinePanel: React.FC<LeftOutlinePanelProps> = ({
         flexShrink: 0,
         height: "100%",
         userSelect: "none",
-        zIndex: 50,
+        zIndex: 55,
       }}
+      className="max-lg:fixed max-lg:left-0 max-lg:top-[52px] max-lg:bottom-0 max-lg:h-auto max-lg:shadow-2xl"
     >
       {/* Panel Header */}
       <div

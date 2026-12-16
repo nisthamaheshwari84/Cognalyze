@@ -6,6 +6,7 @@ import {
 } from "@/lib/projects/auth";
 import { transcribeAudioBuffer } from "@/lib/projects/multimodal";
 import { getDefenceSessionById } from "@/lib/projects/store";
+import { validateUploadedFile } from "@/lib/security/upload-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,29 @@ export async function POST(
       );
     }
 
-    const buf = Buffer.from(await audioFile.arrayBuffer());
+    if (audioFile.size <= 0 || audioFile.size > 8 * 1024 * 1024) {
+      return NextResponse.json(
+        { success: false, error: "Audio file must be between 1 byte and 8 MB.", correlationId: corr },
+        { status: 413, headers: buildPilHeaders(corr) }
+      );
+    }
+
+    let buf: Buffer;
+    if (audioFile instanceof File) {
+      const validated = await validateUploadedFile(audioFile, {
+        maxBytes: 8 * 1024 * 1024,
+        allowedKinds: ["audio"],
+      });
+      if (!validated.ok || !validated.buffer) {
+        return NextResponse.json(
+          { success: false, error: validated.error || "Invalid audio file content.", correlationId: corr },
+          { status: validated.status || 400, headers: buildPilHeaders(corr) }
+        );
+      }
+      buf = validated.buffer;
+    } else {
+      buf = Buffer.from(await (audioFile as Blob).arrayBuffer());
+    }
     const result = await transcribeAudioBuffer({
       audioBuffer: buf,
       mimeType: audioFile.type || "audio/webm",

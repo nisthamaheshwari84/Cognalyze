@@ -175,17 +175,20 @@ export async function executeAndEvaluateCodingSubmission(
   if (isPureStdlibChallenge && allCases.length > 0 && fnName === "solution_fn") {
     const harness = `${trimmedCode}
 
-import json
+import json, ast
 _cases = json.loads(${JSON.stringify(JSON.stringify(allCases))})
 _results = []
-if "solution_fn" not in globals():
+try:
+    _fn = solution_fn
+except NameError:
+    _fn = None
+if not callable(_fn):
     print("__CURATED_MISSING_FN__")
 else:
-    _fn = globals()["solution_fn"]
     for tc in _cases:
         try:
-            _inp = eval(tc["input"])
-            _exp = eval(tc["expectedOutput"])
+            _inp = ast.literal_eval(tc["input"])
+            _exp = ast.literal_eval(tc["expectedOutput"])
             _act = _fn(_inp)
             _results.append({
                 "testId": tc["id"],
@@ -250,13 +253,15 @@ else:
   }
 
   // Named hand-authored challenges (py-intro-001, ml-code-001, genai-code-001, etc.)
+  const safeNamedFn = /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(fnName) ? fnName : "solve";
   const namedHarness = `${trimmedCode}
 
 import json
-if ${JSON.stringify(fnName)} not in globals():
+try:
+    _named_fn = ${safeNamedFn}
+    print("__CURATED_FN_OK__" if callable(_named_fn) else "__CURATED_MISSING_FN__")
+except NameError:
     print("__CURATED_MISSING_FN__")
-else:
-    print("__CURATED_FN_OK__")
 `;
   const res = await executePythonInSandbox(namedHarness);
   const stdout = res.stdout || "";

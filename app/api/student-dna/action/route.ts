@@ -75,6 +75,7 @@ export async function POST(req: NextRequest) {
         strength: result.newEvidence.strength,
         timestamp: result.newEvidence.observedAt || result.newEvidence.createdAt,
         metadata: result.newEvidence.metadata,
+        trustedServerVerified: false,
       });
     }
 
